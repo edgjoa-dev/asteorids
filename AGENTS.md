@@ -29,15 +29,15 @@ flutter run
 - **`package:flutter/material.dart` está deprecado en esta versión.** Importar `package:material_ui/material_ui.dart` (ya en `pubspec.yaml`). No "arreglar" los imports volviendo a `flutter/material.dart`.
 - No modificar `pubspec.lock` a mano; usar pub.
 
-## Estructura prevista (aún no implementada, fase 2+)
+## Estructura (fase 2 implementada; el resto llega en sus fases)
 ```
-lib/main.dart            # App y orientación (existe, solo Hello World)
-lib/game/game_screen.dart    # pantalla, Ticker, estado
-lib/game/game_logic.dart     # lógica sin widgets
-lib/game/game_painter.dart   # CustomPainter
-lib/game/models.dart         # Ship, Asteroid, Bullet
-lib/widgets/controls.dart     # cruz de dirección + disparo
-test/game_logic_test.dart
+lib/main.dart                 # App, orientación vertical y tema oscuro
+lib/game/game_screen.dart     # pantalla, HUD y estado (Ticker llega en fase 3)
+lib/game/game_logic.dart      # constantes ajustables, sin widgets
+lib/game/game_painter.dart    # CustomPainter
+lib/game/models.dart          # Ship (Bullet y Asteroid en sus fases)
+lib/widgets/controls.dart      # cruz de dirección + disparo (callbacks sin conectar)
+test/game_logic_test.dart     # aún no existe: nace en fase 3
 ```
 
 ## Git / CI (PLAN.md)
@@ -45,11 +45,11 @@ test/game_logic_test.dart
 - Cada funcionalidad en rama `future/<NombreFuncionalidad>` → PR obligatorio hacia `develop`; borrar la rama tras integrarla.
 - OJO: `main` **no tiene protección de rama** (verificado vía API de GitHub). Sin ella, el "merge directo a main bloqueado" de PLAN.md no se aplica. Configurarla en GitHub → Settings → Branches (requiere PR + status check de CI) y habilitar "Automatically delete head branches".
 - **El CI hace squash-merge automático** de PRs hacia `develop` al pasar (job `merge` en `ci.yml`, borra la rama). No hacer merge manual de ramas `future/*`.
-- Fase 1 (workflow en `.github/workflows/`): pendiente de verificar en verde en GitHub.
+- Fase 1 (workflow en `.github/workflows/ci.yml`): integrada en `develop` vía PR #2 con CI en verde.
 
 ## Estado de fases
-- [ ] 1. CI (GitHub Actions)
-- [ ] 2. Base (estructura, pantalla negra, nave, controles)
+- [x] 1. CI (GitHub Actions)
+- [x] 2. Base (estructura, pantalla negra, nave, controles)
 - [ ] 3. Movimiento
 - [ ] 4. Disparo
 - [ ] 5. Asteroides
@@ -57,4 +57,4 @@ test/game_logic_test.dart
 
 ## Otros
 - `PLAN.md` puede tener cambios sin commitear: revisar `git status`/`git diff` antes de editar y no descartarlos.
-- `README.md` es el template por defecto de Flutter; `PLAN.md` manda si difieren.
+- `README.md` resume el proyecto y el estado de fases; el detalle de arquitectura está en `docs/arquitectura.md` y `PLAN.md` manda si difieren.
