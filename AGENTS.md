@@ -44,6 +44,7 @@ test/game_logic_test.dart
 - Producción: `main`. Integración: `develop` (existe en el remoto y es la rama por defecto del repo).
 - Cada funcionalidad en rama `future/<NombreFuncionalidad>` → PR obligatorio hacia `develop`; borrar la rama tras integrarla.
 - OJO: `main` **no tiene protección de rama** (verificado vía API de GitHub). Sin ella, el "merge directo a main bloqueado" de PLAN.md no se aplica. Configurarla en GitHub → Settings → Branches (requiere PR + status check de CI) y habilitar "Automatically delete head branches".
+- **El CI hace squash-merge automático** de PRs hacia `develop` al pasar (job `merge` en `ci.yml`, borra la rama). No hacer merge manual de ramas `future/*`.
 - Fase 1 (workflow en `.github/workflows/`): pendiente de verificar en verde en GitHub.
 
 ## Estado de fases
