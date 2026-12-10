@@ -3,8 +3,6 @@ name: CI
 on:
   pull_request:
     branches: [develop]
-  push:
-    branches: [develop, main]
 
 jobs:
   analyze-and-test:
@@ -30,3 +28,18 @@ jobs:
       - name: Test
         if: hashFiles('test/**/*.dart') != ''
         run: flutter test
+
+  # Merge automático: solo si CI pasó y el PR apunta a develop.
+  merge:
+    needs: analyze-and-test
+    if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'develop'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Squash-merge PR and delete branch
+        run: gh pr merge "$PR_URL" --squash --delete-branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
