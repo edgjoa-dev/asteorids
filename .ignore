@@ -1,0 +1,24 @@
+# Carpetas de plataformas que no vas a usar
+ios/
+linux/
+macos/
+windows/
+web/
+
+# Android: quita esta línea si necesitas cambiar nombre, ícono o permisos
+android/
+
+# Generados y del editor
+build/
+.dart_tool/
+.idea/
+*.iml
+pubspec.lock
+.metadata
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# Binarios
+*.png
+*.jpg
+*.ico
