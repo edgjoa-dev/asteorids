@@ -70,8 +70,8 @@ test/
 - Liberar el `Ticker` en `dispose()`.
 
 ## Fases
-- [ ] **1. CI:** Crear el workflow para implementar CI en repo de github con github actions.
-- [ ] **2. Base:** proyecto, estructura, pantalla negra, nave dibujada y controles visibles.
+- [x] **1. CI:** Crear el workflow para implementar CI en repo de github con github actions.
+- [x] **2. Base:** proyecto, estructura, pantalla negra, nave dibujada y controles visibles.
 - [ ] **3. Movimiento:** bucle del juego, mover y girar la nave, bordes.
 - [ ] **4. Disparo:** balas y multitáctil.
 - [ ] **5. Asteroides:** aparición, movimiento, colisiones con balas y división.
