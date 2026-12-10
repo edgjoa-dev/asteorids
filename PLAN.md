@@ -5,6 +5,7 @@
 2. Crea `AGENTS.md` (en plural) en la raíz del proyecto con: resumen del juego, stack, estructura, comandos, reglas de trabajo y estado de las fases. Debe ser breve y directo.
 3. No escribas código del juego hasta que yo apruebe el `AGENTS.md`.
 4. Después, implementa **una fase a la vez** y detente para que yo la pruebe.
+5. Después de crear una nuevo funcionalidad se requiere que se cree la documentación necesaria para efectos de mantenibilidad y escalabilidad.
 
 ## Objetivo
 Un juego tipo Asteroids, lo más simple posible: una nave, asteroides y disparos.
@@ -19,6 +20,11 @@ Un juego tipo Asteroids, lo más simple posible: una nave, asteroides y disparos
 - Optimizado para ios si se juega en dispositivos apple y optimizado para android si se juega en android.
 - Agrega haptics_feedback para retoalimentar al usuario
 - Optimizar para una buena UX/UI agradable para el usuario.
+
+## CI - Github actions
+- rama de integración: develop
+- rama de producción: main
+- flujo: cada funcionalidad se creara su propia rama con el formato "future/NombreFuncionalidaNueva" y se requiere hacer pull request para integrarla a la rama "develop". Si todo es correcto la rama se integra y se borrará automaticamente para mantener limpio el repo de github. Cabe señalar que el repo ya está configurado para no hacer merge directo a main, por lo que se requiere un pullrequest forsozo.
 
 ## Pantalla
 - Arriba: puntaje y vidas.
@@ -64,11 +70,12 @@ test/
 - Liberar el `Ticker` en `dispose()`.
 
 ## Fases
-- [ ] **1. Base:** proyecto, estructura, pantalla negra, nave dibujada y controles visibles.
-- [ ] **2. Movimiento:** bucle del juego, mover y girar la nave, bordes.
-- [ ] **3. Disparo:** balas y multitáctil.
-- [ ] **4. Asteroides:** aparición, movimiento, colisiones con balas y división.
-- [ ] **5. Partida:** vidas, puntaje, oleadas, Game Over y reinicio.
+- [ ] **1. CI:** Crear el workflow para implementar CI en repo de github con github actions.
+- [ ] **2. Base:** proyecto, estructura, pantalla negra, nave dibujada y controles visibles.
+- [ ] **3. Movimiento:** bucle del juego, mover y girar la nave, bordes.
+- [ ] **4. Disparo:** balas y multitáctil.
+- [ ] **5. Asteroides:** aparición, movimiento, colisiones con balas y división.
+- [ ] **6. Partida:** vidas, puntaje, oleadas, Game Over y reinicio.
 
 ## Comandos
 ```
