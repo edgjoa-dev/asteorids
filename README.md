@@ -8,6 +8,10 @@ Sin imágenes ni sonidos: solo líneas blancas sobre fondo negro, dibujadas con
   dispositivos Apple).
 - Controles táctiles: cruz de dirección a la izquierda y disparo a la derecha,
   con vibración de retroalimentación (`HapticFeedback`).
+- Partida completa: 3 vidas, puntaje por tamaño, oleadas crecientes, destrucción
+  de la nave con reaparición invulnerable, Game Over y reinicio.
+- 5 skins de nave elegibles desde el HUD, con flama de aceleración al moverse
+  (solo visual; no cambia las colisiones).
 
 ## Estado de fases
 
@@ -15,18 +19,21 @@ Sin imágenes ni sonidos: solo líneas blancas sobre fondo negro, dibujadas con
 - [x] 2. Base (estructura, pantalla negra, nave, controles)
 - [x] 3. Movimiento (bucle Ticker, mover/girar la nave, diagonales, bordes)
 - [x] 4. Disparo
-- [ ] 5. Asteroides
-- [ ] 6. Partida (vidas, puntaje, oleadas, Game Over, reinicio)
+- [x] 5. Asteroides
+- [x] 6. Partida (vidas, puntaje, oleadas, Game Over, reinicio)
+- [x] 7. Skins (5 formas elegibles) y flama de aceleración
 
 ## Estructura
 
 ```
 lib/main.dart              # App, orientación vertical y tema oscuro
 lib/game/game_screen.dart  # Pantalla: HUD, área de juego y controles
-lib/game/game_logic.dart   # Constantes ajustables (sin widgets)
-lib/game/game_painter.dart # CustomPainter (nave, balas, asteroides)
-lib/game/models.dart       # Ship y Bullet (Asteroid en la fase 5)
-lib/widgets/controls.dart   # Cruz de dirección + botón de disparo
+lib/game/game_logic.dart   # Constantes ajustables y lógica (sin widgets)
+lib/game/game_painter.dart # CustomPainter (nave, flama, balas y asteroides)
+lib/game/models.dart       # Ship, Bullet y Asteroid
+lib/game/ship_skin.dart    # Skins de la nave y sus siluetas
+lib/widgets/controls.dart  # Cruz de dirección + botón de disparo
+lib/widgets/skin_picker.dart # Selector de skins con previews
 ```
 
 El detalle de la arquitectura y cómo agregar una fase o entidad está en

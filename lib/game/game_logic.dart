@@ -18,6 +18,15 @@ const double kShipSize = 24; // distancia del centro a la punta, en píxeles
 const double kShipStrokeWidth = 2.5;
 const double kShipSpeed = 260; // píxeles por segundo
 
+// Flama de aceleración (fase 7).
+const double kFlameBaseLength = 16; // píxeles detrás del casco
+const double kFlameFlickerAmplitude = 5;
+const double kFlameFlickerRate = 18; // radianes por segundo
+const double kFlameHalfWidth = 5;
+const double kFlameOriginRatio = 0.5; // inicio respecto a kShipSize
+const double kFlameOuterAlpha = 0.25;
+const double kFlameInnerAlpha = 0.5;
+
 // Balas.
 const double kBulletSpeed = 520; // píxeles por segundo
 const double kBulletLength = 10;
@@ -49,6 +58,17 @@ const double kControlBorderRadius = 14;
 
 // Partida.
 const int kStartingLives = 3;
+const int kAsteroidLargeScore = 20;
+const int kAsteroidMediumScore = 50;
+const int kAsteroidSmallScore = 100;
+const double kInvulnerabilitySeconds = 2;
+const double kInvulnerabilityBlinkRate = 10; // alternancias por segundo
+const double kShipCollisionRadius = 14; // círculo de choque de la nave
+const double kShipDestructionSeconds = 0.5;
+const int kExplosionLineCount = 10;
+const double kExplosionInnerRadius = 6;
+const double kExplosionMaxRadius = 34;
+const double kExplosionStrokeWidth = 2.5;
 
 // Bucle del juego.
 const double kMaxFrameDeltaSeconds = 0.05; // evita saltos tras una pausa
@@ -99,6 +119,23 @@ double wrapCoordinate(double value, double min, double max) {
   return min + (value - min) % span;
 }
 
+/// Vector unitario de la suma de las direcciones pulsadas.
+///
+/// Devuelve [Offset.zero] cuando no hay direcciones o cuando se cancelan
+/// (por ejemplo, arriba y abajo a la vez). Se usa para mover la nave y para
+/// saber si la flama de aceleración debe dibujarse.
+Offset movementVector(Iterable<ControlDirection> heldDirections) {
+  var dx = 0.0;
+  var dy = 0.0;
+  for (final pressed in heldDirections) {
+    dx += pressed.unitVector.dx;
+    dy += pressed.unitVector.dy;
+  }
+  final length = math.sqrt(dx * dx + dy * dy);
+  if (length == 0) return Offset.zero;
+  return Offset(dx / length, dy / length);
+}
+
 /// Avanza la nave según las direcciones pulsadas y el tiempo transcurrido.
 ///
 /// La nave se mueve en la suma normalizada de las direcciones pulsadas (así
@@ -116,28 +153,31 @@ void updateShip({
 
   ship.angle = direction.angle;
 
-  var dx = 0.0;
-  var dy = 0.0;
-  for (final pressed in heldDirections) {
-    dx += pressed.unitVector.dx;
-    dy += pressed.unitVector.dy;
-  }
-  final length = math.sqrt(dx * dx + dy * dy);
-  if (length == 0) return; // direcciones opuestas: se cancelan
+  final movement = movementVector(heldDirections);
+  if (movement == Offset.zero) return; // direcciones opuestas: se cancelan
 
-  final step = kShipSpeed * deltaSeconds / length;
+  final step = kShipSpeed * deltaSeconds;
   ship.position = Offset(
     wrapCoordinate(
-      ship.position.dx + dx * step,
+      ship.position.dx + movement.dx * step,
       -kShipSize,
       playArea.width + kShipSize,
     ),
     wrapCoordinate(
-      ship.position.dy + dy * step,
+      ship.position.dy + movement.dy * step,
       -kShipSize,
       playArea.height + kShipSize,
     ),
   );
+}
+
+/// Longitud de la flama para una fase de parpadeo.
+///
+/// Combina dos senos para que el parpadeo no sea un pulso regular; el
+/// resultado queda siempre dentro de `base ± amplitud`.
+double flameLengthAt(double phase) {
+  final wave = 0.65 * math.sin(phase) + 0.35 * math.sin(phase * 2.7 + 1.1);
+  return kFlameBaseLength + kFlameFlickerAmplitude * wave;
 }
 
 /// Vector unitario que apunta hacia donde mira `angle` (`0` = arriba).
@@ -217,6 +257,27 @@ extension AsteroidSizeMetrics on AsteroidSize {
         return null;
     }
   }
+
+  /// Puntos que otorga destruir un asteroide de este tamaño.
+  int get points {
+    switch (this) {
+      case AsteroidSize.large:
+        return kAsteroidLargeScore;
+      case AsteroidSize.medium:
+        return kAsteroidMediumScore;
+      case AsteroidSize.small:
+        return kAsteroidSmallScore;
+    }
+  }
+}
+
+/// Suma el puntaje de los asteroides destruidos en un impacto.
+int scoreForAsteroids(Iterable<Asteroid> asteroids) {
+  var total = 0;
+  for (final asteroid in asteroids) {
+    total += asteroid.size.points;
+  }
+  return total;
 }
 
 /// Genera los vértices de un polígono irregular alrededor del centro.
@@ -227,7 +288,8 @@ List<Offset> _buildAsteroidVertices({
   final vertices = <Offset>[];
   for (var index = 0; index < kAsteroidVertexCount; index++) {
     final angle = 2 * math.pi * index / kAsteroidVertexCount;
-    final variation = 1 -
+    final variation =
+        1 -
         kAsteroidVertexVariation +
         random.nextDouble() * 2 * kAsteroidVertexVariation;
     vertices.add(
@@ -288,10 +350,16 @@ Offset _randomSpawnPosition({
   return best;
 }
 
-/// Crea una oleada de asteroides grandes lejos de la nave.
+/// Cantidad de asteroides grandes de una oleada.
 ///
-/// En la fase 5 todas las oleadas son de [count] asteroides grandes; el
-/// incremento de uno por oleada llega en la fase 6.
+/// La primera oleada mantiene [kInitialAsteroids] y cada una siguiente suma
+/// uno (PLAN.md).
+int asteroidCountForWave(int wave) {
+  if (wave < 1) return kInitialAsteroids;
+  return kInitialAsteroids + wave - 1;
+}
+
+/// Crea una oleada de asteroides grandes lejos de la nave.
 List<Asteroid> spawnAsteroids({
   required Size playArea,
   required Offset shipPosition,
@@ -382,4 +450,35 @@ List<Asteroid> resolveBulletAsteroidCollisions({
     asteroids.addAll(splitAsteroid(asteroid: asteroid, random: random));
   }
   return destroyed;
+}
+
+/// Comprueba si el círculo de la nave toca el círculo de un asteroide.
+bool shipCollidesWithAsteroid({
+  required Ship ship,
+  required Asteroid asteroid,
+}) {
+  final hitDistance = kShipCollisionRadius + asteroid.size.radius;
+  return (ship.position - asteroid.position).distance <= hitDistance;
+}
+
+/// Devuelve el primer asteroide que choca con la nave, o `null` si no hay.
+Asteroid? findShipAsteroidCollision({
+  required Ship ship,
+  required Iterable<Asteroid> asteroids,
+}) {
+  for (final asteroid in asteroids) {
+    if (shipCollidesWithAsteroid(ship: ship, asteroid: asteroid)) {
+      return asteroid;
+    }
+  }
+  return null;
+}
+
+/// Indica si la nave debe dibujarse según el tiempo de invulnerabilidad.
+///
+/// Durante la invulnerabilidad parpadea para avisar que los choques no
+/// cuentan; con el tiempo agotado siempre está visible.
+bool isShipVisibleDuringInvulnerability(double remainingSeconds) {
+  if (remainingSeconds <= 0) return true;
+  return (remainingSeconds * kInvulnerabilityBlinkRate).floor().isEven;
 }

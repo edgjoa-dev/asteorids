@@ -75,8 +75,9 @@ test/
 - [x] **2. Base:** proyecto, estructura, pantalla negra, nave dibujada y controles visibles.
 - [x] **3. Movimiento:** bucle del juego, mover y girar la nave, bordes y retro alimenación al usuario con haptics.
 - [x] **4. Disparo:** balas y multitáctil.
-- [ ] **5. Asteroides:** aparición, movimiento, colisiones con balas y división.
-- [ ] **6. Partida:** vidas, puntaje, oleadas, Game Over y reinicio.
+- [x] **5. Asteroides:** aparición, movimiento, colisiones con balas y división.
+- [x] **6. Partida:** vidas, puntaje, oleadas, Game Over y reinicio.
+- [x] **7. Skins:** 5 skins/formas elegibles desde el HUD y flama de aceleración detrás de la nave al moverse.
 
 ## Comandos
 ```
