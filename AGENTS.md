@@ -29,15 +29,15 @@ flutter run
 - **`package:flutter/material.dart` está deprecado en esta versión.** Importar `package:material_ui/material_ui.dart` (ya en `pubspec.yaml`). No "arreglar" los imports volviendo a `flutter/material.dart`.
 - No modificar `pubspec.lock` a mano; usar pub.
 
-## Estructura (fases 2 y 3 implementadas; el resto llega en sus fases)
+## Estructura (fases 2 a 4 implementadas; el resto llega en sus fases)
 ```
 lib/main.dart                 # App, orientación vertical y tema oscuro
-lib/game/game_screen.dart     # pantalla, HUD, estado y bucle Ticker (fase 3)
-lib/game/game_logic.dart      # constantes + lógica de movimiento, sin widgets
+lib/game/game_screen.dart     # pantalla, HUD, estado y bucle Ticker (fases 3 y 4)
+lib/game/game_logic.dart      # constantes + lógica de movimiento y disparo, sin widgets
 lib/game/game_painter.dart    # CustomPainter
-lib/game/models.dart          # Ship (Bullet y Asteroid en sus fases)
-lib/widgets/controls.dart     # cruz de dirección + disparo (dirección conectada; disparo pendiente)
-test/game_logic_test.dart     # pruebas de la lógica (nave, movimiento, bordes)
+lib/game/models.dart          # Ship y Bullet (Asteroid en la fase 5)
+lib/widgets/controls.dart     # cruz de dirección + disparo (dirección y disparo conectados)
+test/game_logic_test.dart     # pruebas de la lógica (nave, movimiento, bordes, disparo)
 ```
 
 ## Git / CI (PLAN.md)
@@ -51,7 +51,7 @@ test/game_logic_test.dart     # pruebas de la lógica (nave, movimiento, bordes)
 - [x] 1. CI (GitHub Actions)
 - [x] 2. Base (estructura, pantalla negra, nave, controles)
 - [x] 3. Movimiento (bucle Ticker, mover/girar la nave, diagonales, bordes)
-- [ ] 4. Disparo
+- [x] 4. Disparo
 - [ ] 5. Asteroides
 - [ ] 6. Partida (vidas, puntaje, oleadas, Game Over, reinicio)
 

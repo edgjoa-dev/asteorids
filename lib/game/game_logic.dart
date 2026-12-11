@@ -18,6 +18,12 @@ const double kShipSize = 24; // distancia del centro a la punta, en píxeles
 const double kShipStrokeWidth = 2.5;
 const double kShipSpeed = 260; // píxeles por segundo
 
+// Balas.
+const double kBulletSpeed = 520; // píxeles por segundo
+const double kBulletLength = 10;
+const double kBulletStrokeWidth = 2.5;
+const int kMaxBullets = 5; // máximo de balas activas en pantalla
+
 // Controles táctiles.
 const double kControlButtonSize = 58;
 const double kFireButtonSize = 78;
@@ -114,5 +120,47 @@ void updateShip({
       -kShipSize,
       playArea.height + kShipSize,
     ),
+  );
+}
+
+/// Vector unitario que apunta hacia donde mira `angle` (`0` = arriba).
+///
+/// Se usa para colocar la bala en la punta de la nave y avanzarla.
+Offset forwardVector(double angle) {
+  return Offset(math.sin(angle), -math.cos(angle));
+}
+
+/// Crea una bala en la punta de la nave si hay espacio para disparar.
+///
+/// Devuelve `null` cuando ya hay [kMaxBullets] balas activas: el plan indica
+/// que no puede haber más de 5 en pantalla. La regla vive aquí (y no en la
+/// pantalla) para poder probarla sin widgets.
+Bullet? fireBullet({required Ship ship, required int activeBullets}) {
+  if (activeBullets >= kMaxBullets) return null;
+  return Bullet(
+    position: ship.position + forwardVector(ship.angle) * kShipSize,
+    angle: ship.angle,
+  );
+}
+
+/// Avanza las balas y elimina las que ya salieron del área de juego.
+///
+/// A diferencia de la nave, las balas no se envuelven: desaparecen al salir
+/// del rectángulo `[0, ancho] × [0, alto]` (PLAN.md).
+void updateBullets({
+  required List<Bullet> bullets,
+  required double deltaSeconds,
+  required Size playArea,
+}) {
+  for (final bullet in bullets) {
+    bullet.position +=
+        forwardVector(bullet.angle) * (kBulletSpeed * deltaSeconds);
+  }
+  bullets.removeWhere(
+    (bullet) =>
+        bullet.position.dx < 0 ||
+        bullet.position.dx > playArea.width ||
+        bullet.position.dy < 0 ||
+        bullet.position.dy > playArea.height,
   );
 }

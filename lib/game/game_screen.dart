@@ -9,7 +9,7 @@ import 'models.dart';
 /// Pantalla del juego con tres zonas (PLAN.md):
 /// arriba puntaje y vidas, al centro el área de juego y abajo los controles.
 ///
-/// Contiene el bucle del juego (fase 3): un `Ticker` actualiza la nave en
+/// Contiene el bucle del juego: un `Ticker` actualiza la nave y las balas en
 /// cada cuadro y fuerza el repintado.
 class GameScreen extends StatefulWidget {
   const GameScreen({super.key});
@@ -21,6 +21,10 @@ class GameScreen extends StatefulWidget {
 class _GameScreenState extends State<GameScreen>
     with SingleTickerProviderStateMixin {
   final Ship _ship = Ship();
+
+  // Balas activas (fase 4). Se mutan en el mismo lugar para no recrear la
+  // lista en cada tick.
+  final List<Bullet> _bullets = [];
 
   // Direcciones pulsadas ahora, de la más reciente a la más antigua: la nave
   // apunta a la primera de la lista y se mueve con todas a la vez.
@@ -57,17 +61,25 @@ class _GameScreenState extends State<GameScreen>
         (elapsed - _lastTick).inMicroseconds / Duration.microsecondsPerSecond;
     _lastTick = elapsed;
 
-    // Sin área conocida o sin direcciones pulsadas no hay nada visual que
-    // repintar, así que se evita el rebuild del árbol.
-    if (_playAreaSize == Size.zero || _heldDirections.isEmpty) return;
+    // Sin área conocida no hay nada que actualizar; y sin direcciones ni
+    // balas no hay nada visual que repintar, así que se evita el rebuild.
+    if (_playAreaSize == Size.zero) return;
+    if (_heldDirections.isEmpty && _bullets.isEmpty) return;
+
+    final cappedDelta = deltaSeconds > kMaxFrameDeltaSeconds
+        ? kMaxFrameDeltaSeconds
+        : deltaSeconds;
 
     setState(() {
       updateShip(
         ship: _ship,
         heldDirections: _heldDirections,
-        deltaSeconds: deltaSeconds > kMaxFrameDeltaSeconds
-            ? kMaxFrameDeltaSeconds
-            : deltaSeconds,
+        deltaSeconds: cappedDelta,
+        playArea: _playAreaSize,
+      );
+      updateBullets(
+        bullets: _bullets,
+        deltaSeconds: cappedDelta,
         playArea: _playAreaSize,
       );
     });
@@ -81,6 +93,14 @@ class _GameScreenState extends State<GameScreen>
 
   void _handleDirectionUp(ControlDirection direction) {
     _heldDirections.remove(direction);
+  }
+
+  /// Dispara una bala por toque si queda espacio (máximo `kMaxBullets`).
+  void _handleFire() {
+    if (_playAreaSize == Size.zero) return;
+    final bullet = fireBullet(ship: _ship, activeBullets: _bullets.length);
+    if (bullet == null) return;
+    setState(() => _bullets.add(bullet));
   }
 
   @override
@@ -108,7 +128,7 @@ class _GameScreenState extends State<GameScreen>
                   // el HUD ni los controles.
                   return ClipRect(
                     child: CustomPaint(
-                      painter: GamePainter(ship: _ship),
+                      painter: GamePainter(ship: _ship, bullets: _bullets),
                       child: const SizedBox.expand(),
                     ),
                   );
@@ -118,6 +138,7 @@ class _GameScreenState extends State<GameScreen>
             Controls(
               onDirectionDown: _handleDirectionDown,
               onDirectionUp: _handleDirectionUp,
+              onFire: _handleFire,
             ),
           ],
         ),

@@ -167,4 +167,87 @@ void main() {
       expect(ship.position.dx, closeTo(50, 1e-9));
     });
   });
+
+  group('forwardVector', () {
+    test('apunta arriba, derecha y abajo para los ángulos base', () {
+      final up = forwardVector(0);
+      final right = forwardVector(math.pi / 2);
+      final down = forwardVector(math.pi);
+
+      expect(up.dx, closeTo(0, 1e-9));
+      expect(up.dy, closeTo(-1, 1e-9));
+      expect(right.dx, closeTo(1, 1e-9));
+      expect(right.dy, closeTo(0, 1e-9));
+      expect(down.dx, closeTo(0, 1e-9));
+      expect(down.dy, closeTo(1, 1e-9));
+    });
+  });
+
+  group('fireBullet', () {
+    test('crea la bala en la punta de la nave apuntando arriba', () {
+      final ship = Ship()
+        ..position = const Offset(50, 100)
+        ..angle = 0;
+
+      final bullet = fireBullet(ship: ship, activeBullets: 0);
+
+      expect(bullet, isNotNull);
+      expect(bullet!.position.dx, closeTo(50, 1e-9));
+      expect(bullet.position.dy, closeTo(100 - kShipSize, 1e-9));
+      expect(bullet.angle, 0);
+    });
+
+    test('hereda el ángulo de la nave y nace en esa punta', () {
+      final ship = Ship()
+        ..position = const Offset(50, 100)
+        ..angle = math.pi / 2;
+
+      final bullet = fireBullet(ship: ship, activeBullets: 0);
+
+      expect(bullet, isNotNull);
+      expect(bullet!.position.dx, closeTo(50 + kShipSize, 1e-9));
+      expect(bullet.position.dy, closeTo(100, 1e-9));
+      expect(bullet.angle, closeTo(math.pi / 2, 1e-9));
+    });
+
+    test('no crea balas al llegar al máximo en pantalla', () {
+      final ship = Ship();
+
+      expect(fireBullet(ship: ship, activeBullets: kMaxBullets), isNull);
+      expect(fireBullet(ship: ship, activeBullets: kMaxBullets - 1), isNotNull);
+    });
+  });
+
+  group('updateBullets', () {
+    const playArea = Size(200, 300);
+
+    test('mueve cada bala según su ángulo y el delta', () {
+      final bullets = [
+        Bullet(position: const Offset(100, 150), angle: math.pi / 2),
+        Bullet(position: const Offset(100, 150), angle: 0),
+      ];
+
+      updateBullets(bullets: bullets, deltaSeconds: 0.1, playArea: playArea);
+
+      expect(bullets[0].position.dx, closeTo(100 + kBulletSpeed * 0.1, 1e-9));
+      expect(bullets[0].position.dy, closeTo(150, 1e-9));
+      expect(bullets[1].position.dx, closeTo(100, 1e-9));
+      expect(bullets[1].position.dy, closeTo(150 - kBulletSpeed * 0.1, 1e-9));
+    });
+
+    test('elimina las balas que salen por cualquier borde', () {
+      final bullets = [
+        Bullet(position: const Offset(-1, 150), angle: 0),
+        Bullet(position: const Offset(201, 150), angle: 0),
+        Bullet(position: const Offset(100, -1), angle: 0),
+        Bullet(position: const Offset(100, 301), angle: 0),
+        Bullet(position: const Offset(100, 150), angle: 0),
+      ];
+
+      updateBullets(bullets: bullets, deltaSeconds: 0, playArea: playArea);
+
+      expect(bullets, hasLength(1));
+      expect(bullets.single.position, const Offset(100, 150));
+    });
+  });
 }

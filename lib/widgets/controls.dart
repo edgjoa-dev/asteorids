@@ -7,8 +7,9 @@ import '../game/game_logic.dart';
 /// a la derecha, fuera del área de juego.
 ///
 /// `ControlDirection` vive en `game_logic.dart` para poder probar el
-/// movimiento sin widgets. Los callbacks de dirección se conectan en la
-/// fase 3 (movimiento) y `onFire` en la fase 4 (disparo).
+/// movimiento sin widgets. Dirección y disparo están conectados desde las
+/// fases 3 y 4; los botones usan `Listener`, así que mover y disparar a la
+/// vez funciona con varios dedos.
 class Controls extends StatelessWidget {
   const Controls({
     super.key,
