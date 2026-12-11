@@ -12,12 +12,14 @@ lib/
   main.dart                 # Punto de entrada: orientación, estilo de barra
                             # de sistema, tema oscuro y arranque de GameScreen
   game/
-    game_screen.dart        # Pantalla: layout de 3 zonas y estado (HUD)
-    game_logic.dart         # Constantes ajustables del juego (sin widgets)
-    game_painter.dart       # CustomPainter: dibuja nave / balas / asteroides
+    game_screen.dart        # Pantalla: layout de 3 zonas, estado y partida
+    game_logic.dart         # Constantes ajustables y lógica (sin widgets)
+    game_painter.dart       # CustomPainter: nave / flama / balas / asteroides / estallido
     models.dart             # Entidades: Ship, Bullet y Asteroid
+    ship_skin.dart          # Skins de la nave: enum, etiquetas y siluetas
   widgets/
     controls.dart           # Cruz de dirección + botón de disparo (multitáctil)
+    skin_picker.dart        # Selector de skins con previews (bottom sheet)
 docs/
   arquitectura.md           # Este documento
 test/
@@ -29,8 +31,11 @@ test/
 ```
 main.dart
   └─ GameScreen (StatefulWidget)
-       ├─ HUD (arriba)          → texto blanco con puntaje y vidas
-       ├─ CustomPaint (centro)  → GamePainter(ship, bullets, asteroids)
+       ├─ HUD (arriba)          → puntaje, selector de skin y vidas
+       ├─ CustomPaint (centro)  → GamePainter(ship, bullets, asteroids,
+       │                          shipSkin, showShip, showFlame, flamePhase,
+       │                          explosionPosition/Progress)
+       │                          + overlay de Game Over
        └─ Controls (abajo)      → callbacks onDirectionDown/Up y onFire
 ```
 
@@ -69,8 +74,9 @@ main.dart
 - **Bordes:** `wrapCoordinate` envuelve cada eje dentro de
   `[-kShipSize, tamaño + kShipSize]`, así la nave sale completa antes de
   reaparecer por el lado opuesto.
-- **Haptics:** los botones mantienen el `lightImpact` de la fase 2. Las
-  vibraciones de muerte y eventos especiales quedan para las fases 5/6.
+- **Haptics:** los botones mantienen el `lightImpact` de la fase 2; los
+  impactos con asteroides y la muerte de la nave se detallan en las secciones
+  de las fases 5 y 6.
 
 ## Disparo (fase 4)
 
@@ -114,14 +120,83 @@ main.dart
   menor o igual a `radio + kBulletCollisionRadius`. Cada bala consume como
   máximo un asteroide. Los impactos eliminan la bala y el asteroide, y agregan
   los hijos en el centro del padre con ángulos `padre ± kAsteroidSplitSpread`.
-  Devuelve la lista de destruidos para el haptic (y el puntaje en la fase 6).
-- **Repoblación provisional:** en la fase 5, si una colisión deja el área sin
-  asteroides, se genera otra oleada de 4 grandes. El incremento de uno por
-  oleada y el puntaje pertenecen a la fase 6.
+  Devuelve la lista de destruidos para el haptic y el puntaje (fase 6).
+- **Oleadas:** cuando una colisión deja el área sin asteroides se genera la
+  siguiente oleada con uno más (detalle en la sección de la fase 6).
 - **Haptics:** destruir un asteroide dispara `HapticFeedback.mediumImpact`
   una vez por tick con impactos.
 - **Dibujo:** cada asteroide se dibuja como polígono cerrado con
   `Path.addPolygon`, detrás de balas y nave.
+
+## Partida (fase 6)
+
+- **Estado:** `GameScreen` guarda `_score`, `_lives` (3), `_wave` (1),
+  `_isGameOver`, `_invulnerabilityRemaining`, `_destructionRemaining` y
+  `_explosionPosition`. Se mantiene el patrón de las fases anteriores (estado en
+  la pantalla) y la lógica reutilizable se concentra en `game_logic.dart`.
+- **Puntaje:** `AsteroidSizeMetrics.points` asigna 20/50/100 según el tamaño y
+  `scoreForAsteroids` suma los destruidos en el tick. Se calcula con la lista
+  que devuelve `resolveBulletAsteroidCollisions`, antes de agregar los hijos.
+- **Oleadas:** `asteroidCountForWave(wave)` devuelve
+  `kInitialAsteroids + wave - 1`. Cuando la lista de asteroides queda vacía y
+  la partida sigue, `_startNextWave` incrementa `_wave` y genera esa cantidad
+  de asteroides grandes. La oleada inicial también usa esa función.
+- **Colisión nave–asteroide:** `findShipAsteroidCollision` compara la distancia
+  entre centros con `kShipCollisionRadius + asteroid.size.radius`. No se evalúa
+  mientras la nave es invulnerable.
+- **Secuencia de destrucción:**
+  1. `_destroyShip` descuenta una vida, guarda el punto del choque y activa
+     `_destructionRemaining = kShipDestructionSeconds` (0.5 s); limpia las
+     direcciones pulsadas.
+  2. Durante la destrucción la nave no se dibuja ni recibe controles ni
+     colisiones. Las balas y los asteroides siguen moviéndose y puntuando.
+  3. Al terminar, si quedan vidas la nave reaparece en el centro con ángulo 0 y
+     `kInvulnerabilitySeconds` (2 s) de invulnerabilidad; si no quedan vidas se
+     activa `_isGameOver` y la partida se congela.
+- **Invulnerabilidad:** `isShipVisibleDuringInvulnerability` alterna la
+  visibilidad de la nave diez veces por segundo para comunicar el estado; el
+  temporizador solo avanza mientras la nave está activa.
+- **Game Over:** overlay dentro del área de juego con “Game Over”, el puntaje y
+  el botón “Reiniciar”. Los controles se atenúan y se ignoran. `_restartGame`
+  reinicia vidas, puntaje, oleada, nave, balas, asteroides y temporizadores.
+- **Haptics:** `heavyImpact` al perder una vida, `mediumImpact` al destruir
+  asteroides y `lightImpact` al reiniciar.
+- **Dibujo:** `GamePainter` omite la nave cuando `showShip` es `false` y dibuja
+  un estallido de líneas radiales que crece hasta `kExplosionMaxRadius` y se
+  desvanece según `explosionProgress`.
+- **Orden del tick:** avanzar balas y asteroides → resolver impactos y sumar
+  puntaje → actualizar destrucción o nave/colisión → generar oleada si la
+  partida continúa → disparar los haptics correspondientes.
+
+## Skins y flama (fase 7)
+
+- **Skins:** `ShipSkin` (`classic`, `dart`, `arrow`, `falcon`, `scout`) vive en
+  `ship_skin.dart` junto con su etiqueta en español y `shipPathFor(skin)`, que
+  devuelve la silueta en coordenadas locales escalada con `kShipSize`. La misma
+  función la usan `GamePainter` y los previews del selector, así que el juego y
+  la previsualización siempre coinciden.
+- **Selección:** el HUD tiene un icono de paleta entre el puntaje y las vidas.
+  `showSkinPicker` abre un `showModalBottomSheet` oscuro con las cinco formas;
+  al tocar una se aplica al instante, vibra con `lightImpact` y el panel se
+  cierra devolviendo la skin elegida.
+- **Pausa:** mientras `_isChoosingSkin` es `true` el `Ticker` actualiza
+  `_lastTick` pero no avanza la partida, así el jugador no recibe daño mientras
+  elige y no hay saltos al cerrar el panel. Al abrirlo se limpian las
+  direcciones pulsadas para evitar un movimiento atascado.
+- **Alcance:** la skin se conserva al reiniciar la partida, pero no se persiste
+  entre sesiones de la app (no se agregaron paquetes de almacenamiento). Es solo
+  visual: `kShipCollisionRadius` no cambia.
+- **Flama:** `_flamePhase` avanza con `deltaSeconds * kFlameFlickerRate` solo
+  cuando `movementVector(_heldDirections)` no es cero y la nave es visible. El
+  painter dibuja dos capas translúcidas (`kFlameOuterAlpha` y
+  `kFlameInnerAlpha`) detrás del casco, con longitud `flameLengthAt(phase)`
+  (base ± amplitud). `movementVector` también lo usa `updateShip`, así la
+  diagonal se normaliza y las direcciones opuestas no encienden la flama.
+- **Pruebas:** `movementVector` (vacío, una dirección, diagonal y opuestas),
+  `flameLengthAt` (dentro de base ± amplitud) y `ShipSkin` (al menos 5 formas,
+  etiquetas únicas y siluetas dentro del cuadro de `kShipSize`).
+- **Selector en pruebas:** `test/skin_picker_test.dart` abre el panel y verifica
+  que muestra las cinco etiquetas y que devuelve la skin tocada.
 
 ## Convención de fases
 

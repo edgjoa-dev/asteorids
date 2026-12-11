@@ -3,6 +3,7 @@ import 'dart:ui' show Offset, Size;
 
 import 'package:asteroids_app/game/game_logic.dart';
 import 'package:asteroids_app/game/models.dart';
+import 'package:asteroids_app/game/ship_skin.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -89,24 +90,26 @@ void main() {
       expect(ship.angle, closeTo(math.pi, 1e-9));
     });
 
-    test('dos direcciones a la vez producen diagonal sin cambiar velocidad',
-        () {
-      final ship = newShip();
+    test(
+      'dos direcciones a la vez producen diagonal sin cambiar velocidad',
+      () {
+        final ship = newShip();
 
-      updateShip(
-        ship: ship,
-        heldDirections: const [ControlDirection.up, ControlDirection.right],
-        deltaSeconds: 0.1,
-        playArea: playArea,
-      );
+        updateShip(
+          ship: ship,
+          heldDirections: const [ControlDirection.up, ControlDirection.right],
+          deltaSeconds: 0.1,
+          playArea: playArea,
+        );
 
-      final distance = (ship.position - center).distance;
-      expect(distance, closeTo(kShipSpeed * 0.1, 1e-9));
-      expect(ship.position.dx, greaterThan(center.dx));
-      expect(ship.position.dy, lessThan(center.dy));
-      // La nave apunta a la última dirección pulsada.
-      expect(ship.angle, closeTo(math.pi / 2, 1e-9));
-    });
+        final distance = (ship.position - center).distance;
+        expect(distance, closeTo(kShipSpeed * 0.1, 1e-9));
+        expect(ship.position.dx, greaterThan(center.dx));
+        expect(ship.position.dy, lessThan(center.dy));
+        // La nave apunta a la última dirección pulsada.
+        expect(ship.angle, closeTo(math.pi / 2, 1e-9));
+      },
+    );
 
     test('direcciones opuestas se cancelan', () {
       final ship = newShip();
@@ -165,6 +168,91 @@ void main() {
       // inferior (224).
       expect(ship.position.dy, closeTo(222, 1e-9));
       expect(ship.position.dx, closeTo(50, 1e-9));
+    });
+  });
+
+  group('movementVector', () {
+    test('sin direcciones no hay movimiento', () {
+      expect(movementVector(const []), Offset.zero);
+    });
+
+    test('una dirección devuelve su vector unitario', () {
+      expect(movementVector(const [ControlDirection.up]), const Offset(0, -1));
+      expect(
+        movementVector(const [ControlDirection.right]),
+        const Offset(1, 0),
+      );
+    });
+
+    test('la diagonal se normaliza', () {
+      final movement = movementVector(const [
+        ControlDirection.up,
+        ControlDirection.right,
+      ]);
+
+      expect(
+        math.sqrt(movement.dx * movement.dx + movement.dy * movement.dy),
+        closeTo(1, 1e-9),
+      );
+      expect(movement.dx, closeTo(1 / math.sqrt(2), 1e-9));
+      expect(movement.dy, closeTo(-1 / math.sqrt(2), 1e-9));
+    });
+
+    test('las direcciones opuestas se cancelan', () {
+      expect(
+        movementVector(const [ControlDirection.up, ControlDirection.down]),
+        Offset.zero,
+      );
+      expect(
+        movementVector(const [ControlDirection.left, ControlDirection.right]),
+        Offset.zero,
+      );
+    });
+  });
+
+  group('flameLengthAt', () {
+    test('se mantiene dentro de base ± amplitud', () {
+      for (var index = 0; index < 200; index++) {
+        final length = flameLengthAt(index * 0.37);
+
+        expect(
+          length,
+          greaterThanOrEqualTo(
+            kFlameBaseLength - kFlameFlickerAmplitude - 1e-9,
+          ),
+        );
+        expect(
+          length,
+          lessThanOrEqualTo(kFlameBaseLength + kFlameFlickerAmplitude + 1e-9),
+        );
+      }
+    });
+  });
+
+  group('ShipSkin', () {
+    test('ofrece al menos cinco skins', () {
+      expect(ShipSkin.values.length, greaterThanOrEqualTo(5));
+    });
+
+    test('cada skin tiene una etiqueta única', () {
+      final labels = ShipSkin.values.map((skin) => skin.label).toList();
+
+      expect(labels.toSet(), hasLength(labels.length));
+      for (final label in labels) {
+        expect(label, isNotEmpty);
+      }
+    });
+
+    test('cada silueta queda dentro del cuadro de la nave', () {
+      for (final skin in ShipSkin.values) {
+        final bounds = shipPathFor(skin).getBounds();
+
+        expect(bounds.isEmpty, isFalse);
+        expect(bounds.left, greaterThanOrEqualTo(-kShipSize));
+        expect(bounds.right, lessThanOrEqualTo(kShipSize));
+        expect(bounds.top, greaterThanOrEqualTo(-kShipSize));
+        expect(bounds.bottom, lessThanOrEqualTo(kShipSize));
+      }
     });
   });
 
@@ -265,6 +353,48 @@ void main() {
       expect(AsteroidSize.large.childSize, AsteroidSize.medium);
       expect(AsteroidSize.medium.childSize, AsteroidSize.small);
       expect(AsteroidSize.small.childSize, isNull);
+    });
+
+    test('asigna el puntaje de cada tamaño', () {
+      expect(AsteroidSize.large.points, 20);
+      expect(AsteroidSize.medium.points, 50);
+      expect(AsteroidSize.small.points, 100);
+    });
+  });
+
+  group('scoreForAsteroids', () {
+    Asteroid asteroidOf(AsteroidSize size) => Asteroid(
+      position: Offset.zero,
+      angle: 0,
+      size: size,
+      vertices: const [],
+    );
+
+    test('suma el puntaje de todos los destruidos', () {
+      final destroyed = [
+        asteroidOf(AsteroidSize.large),
+        asteroidOf(AsteroidSize.medium),
+        asteroidOf(AsteroidSize.small),
+      ];
+
+      expect(scoreForAsteroids(destroyed), 170);
+    });
+
+    test('devuelve cero sin asteroides', () {
+      expect(scoreForAsteroids(const []), 0);
+    });
+  });
+
+  group('asteroidCountForWave', () {
+    test('empieza en cuatro y suma uno por oleada', () {
+      expect(asteroidCountForWave(1), 4);
+      expect(asteroidCountForWave(2), 5);
+      expect(asteroidCountForWave(3), 6);
+    });
+
+    test('una oleada inválida usa la cantidad inicial', () {
+      expect(asteroidCountForWave(0), 4);
+      expect(asteroidCountForWave(-3), 4);
     });
   });
 
@@ -411,10 +541,7 @@ void main() {
         random: math.Random(1),
       );
 
-      final children = splitAsteroid(
-        asteroid: parent,
-        random: math.Random(2),
-      );
+      final children = splitAsteroid(asteroid: parent, random: math.Random(2));
 
       expect(children, hasLength(2));
       for (final child in children) {
@@ -440,13 +567,13 @@ void main() {
         random: math.Random(3),
       );
 
-      final children = splitAsteroid(
-        asteroid: parent,
-        random: math.Random(4),
-      );
+      final children = splitAsteroid(asteroid: parent, random: math.Random(4));
 
       expect(children, hasLength(2));
-      expect(children.every((child) => child.size == AsteroidSize.small), isTrue);
+      expect(
+        children.every((child) => child.size == AsteroidSize.small),
+        isTrue,
+      );
     });
 
     test('un pequeño no deja hijos', () {
@@ -457,20 +584,17 @@ void main() {
         random: math.Random(5),
       );
 
-      expect(
-        splitAsteroid(asteroid: parent, random: math.Random(6)),
-        isEmpty,
-      );
+      expect(splitAsteroid(asteroid: parent, random: math.Random(6)), isEmpty);
     });
   });
 
   group('resolveBulletAsteroidCollisions', () {
     Asteroid smallAt(Offset position) => createAsteroid(
-          position: position,
-          size: AsteroidSize.small,
-          angle: 0,
-          random: math.Random(1),
-        );
+      position: position,
+      size: AsteroidSize.small,
+      angle: 0,
+      random: math.Random(1),
+    );
 
     test('una bala dentro del radio destruye el asteroide y se consume', () {
       final bullet = Bullet(position: const Offset(100, 100), angle: 0);
@@ -490,9 +614,7 @@ void main() {
     });
 
     test('una bala fuera del radio no impacta', () {
-      final bullets = [
-        Bullet(position: const Offset(100, 100), angle: 0),
-      ];
+      final bullets = [Bullet(position: const Offset(100, 100), angle: 0)];
       final asteroids = [smallAt(const Offset(100, 150))];
 
       final destroyed = resolveBulletAsteroidCollisions(
@@ -507,9 +629,7 @@ void main() {
     });
 
     test('un impacto grande deja dos medianos en su lugar', () {
-      final bullets = [
-        Bullet(position: const Offset(100, 100), angle: 0),
-      ];
+      final bullets = [Bullet(position: const Offset(100, 100), angle: 0)];
       final asteroids = [
         createAsteroid(
           position: const Offset(100, 100),
@@ -534,9 +654,7 @@ void main() {
     });
 
     test('una bala impacta como máximo un asteroide', () {
-      final bullets = [
-        Bullet(position: const Offset(100, 100), angle: 0),
-      ];
+      final bullets = [Bullet(position: const Offset(100, 100), angle: 0)];
       final asteroids = [
         smallAt(const Offset(100, 100)),
         smallAt(const Offset(100, 100)),
@@ -572,6 +690,75 @@ void main() {
       expect(destroyed, hasLength(2));
       expect(bullets, isEmpty);
       expect(asteroids, isEmpty);
+    });
+  });
+
+  group('findShipAsteroidCollision', () {
+    Ship shipAt(Offset position) => Ship()..position = position;
+
+    Asteroid asteroidAt(Offset position, AsteroidSize size) =>
+        Asteroid(position: position, angle: 0, size: size, vertices: const []);
+
+    test('detecta el choque justo en el borde del radio combinado', () {
+      final ship = shipAt(const Offset(100, 100));
+      final asteroid = asteroidAt(
+        const Offset(100 + kShipCollisionRadius + kAsteroidSmallRadius, 100),
+        AsteroidSize.small,
+      );
+
+      expect(
+        findShipAsteroidCollision(ship: ship, asteroids: [asteroid]),
+        asteroid,
+      );
+    });
+
+    test('no detecta choque fuera del radio', () {
+      final ship = shipAt(const Offset(100, 100));
+      final asteroid = asteroidAt(const Offset(200, 100), AsteroidSize.small);
+
+      expect(
+        findShipAsteroidCollision(ship: ship, asteroids: [asteroid]),
+        isNull,
+      );
+    });
+
+    test('usa el radio del tamaño del asteroide', () {
+      final ship = shipAt(const Offset(100, 100));
+      final large = asteroidAt(
+        const Offset(
+          100 + kShipCollisionRadius + kAsteroidLargeRadius - 1,
+          100,
+        ),
+        AsteroidSize.large,
+      );
+
+      expect(findShipAsteroidCollision(ship: ship, asteroids: [large]), large);
+    });
+
+    test('devuelve el primer asteroide que choca', () {
+      final ship = shipAt(const Offset(100, 100));
+      final far = asteroidAt(const Offset(300, 300), AsteroidSize.small);
+      final near = asteroidAt(const Offset(110, 100), AsteroidSize.small);
+
+      expect(
+        findShipAsteroidCollision(ship: ship, asteroids: [far, near]),
+        near,
+      );
+    });
+  });
+
+  group('isShipVisibleDuringInvulnerability', () {
+    test('siempre es visible sin invulnerabilidad', () {
+      expect(isShipVisibleDuringInvulnerability(0), isTrue);
+    });
+
+    test('alterna durante la invulnerabilidad', () {
+      expect(
+        isShipVisibleDuringInvulnerability(kInvulnerabilitySeconds),
+        isTrue,
+      );
+      expect(isShipVisibleDuringInvulnerability(1.95), isFalse);
+      expect(isShipVisibleDuringInvulnerability(1.85), isTrue);
     });
   });
 }

@@ -29,13 +29,14 @@ flutter run
 - **`package:flutter/material.dart` está deprecado en esta versión.** Importar `package:material_ui/material_ui.dart` (ya en `pubspec.yaml`). No "arreglar" los imports volviendo a `flutter/material.dart`.
 - No modificar `pubspec.lock` a mano; usar pub.
 
-## Estructura (fases 2 a 5 implementadas; el resto llega en sus fases)
+## Estructura (todas las fases implementadas)
 ```
 lib/main.dart                 # App, orientación vertical y tema oscuro
-lib/game/game_screen.dart     # pantalla, HUD, estado y bucle Ticker (fases 3 a 5)
-lib/game/game_logic.dart      # constantes + lógica de nave, disparo y asteroides
-lib/game/game_painter.dart    # CustomPainter (nave, balas y asteroides)
+lib/game/game_screen.dart     # pantalla, HUD, estado, partida y bucle Ticker (fases 3 a 7)
+lib/game/game_logic.dart      # constantes + lógica de nave, disparo, asteroides, partida y flama
+lib/game/game_painter.dart    # CustomPainter (nave, flama, balas, asteroides y estallido)
 lib/game/models.dart          # Ship, Bullet y Asteroid
+lib/game/ship_skin.dart       # enum ShipSkin, etiquetas y siluetas de la nave
 lib/widgets/controls.dart     # cruz de dirección + disparo (dirección y disparo conectados)
 test/game_logic_test.dart     # pruebas de la lógica (nave, disparo, asteroides)
 ## Estructura (fases 2 a 4 implementadas; el resto llega en sus fases)
@@ -62,9 +63,12 @@ test/game_logic_test.dart     # pruebas de la lógica (nave, disparo, asteroides
 - [x] 3. Movimiento (bucle Ticker, mover/girar la nave, diagonales, bordes)
 - [x] 4. Disparo
 - [x] 5. Asteroides (aparición, movimiento, colisión con balas y división)
-- [ ] 6. Partida (vidas, puntaje, oleadas, Game Over, reinicio)
+- [x] 6. Partida (vidas, puntaje, oleadas, destrucción, invulnerabilidad, Game Over y reinicio)
+- [x] 7. Skins (5 formas elegibles desde el HUD) y flama de aceleración al moverse
 
 ## Otros
-- Vibraciones (`HapticFeedback`): los botones vibran al presionarse (`lightImpact`) desde la fase 2; destruir un asteroide produce `mediumImpact` desde la fase 5. Las vibraciones de muerte llegan en la fase 6.
+- Vibraciones (`HapticFeedback`): los botones vibran al presionarse (`lightImpact`) desde la fase 2; destruir un asteroide produce `mediumImpact` desde la fase 5; perder una vida produce `heavyImpact`, el botón "Reiniciar" usa `lightImpact` (fase 6) y elegir un skin usa `lightImpact` (fase 7).
+- Skins: se eligen desde el icono de paleta del HUD, se pausa la partida mientras el selector está abierto y la elección se mantiene al reiniciar, pero **no** se persiste entre sesiones (sin paquetes de almacenamiento).
+- La flama de aceleración es solo visual: aparece detrás de la nave mientras se mueve, usa animación por delta time y no afecta colisiones ni reglas.
 - `PLAN.md` puede tener cambios sin commitear: revisar `git status`/`git diff` antes de editar y no descartarlos.
 - `README.md` resume el proyecto y el estado de fases; el detalle de arquitectura está en `docs/arquitectura.md` y `PLAN.md` manda si difieren.
