@@ -29,6 +29,15 @@ flutter run
 - **`package:flutter/material.dart` está deprecado en esta versión.** Importar `package:material_ui/material_ui.dart` (ya en `pubspec.yaml`). No "arreglar" los imports volviendo a `flutter/material.dart`.
 - No modificar `pubspec.lock` a mano; usar pub.
 
+## Estructura (fases 2 a 5 implementadas; el resto llega en sus fases)
+```
+lib/main.dart                 # App, orientación vertical y tema oscuro
+lib/game/game_screen.dart     # pantalla, HUD, estado y bucle Ticker (fases 3 a 5)
+lib/game/game_logic.dart      # constantes + lógica de nave, disparo y asteroides
+lib/game/game_painter.dart    # CustomPainter (nave, balas y asteroides)
+lib/game/models.dart          # Ship, Bullet y Asteroid
+lib/widgets/controls.dart     # cruz de dirección + disparo (dirección y disparo conectados)
+test/game_logic_test.dart     # pruebas de la lógica (nave, disparo, asteroides)
 ## Estructura (fases 2 a 4 implementadas; el resto llega en sus fases)
 ```
 lib/main.dart                 # App, orientación vertical y tema oscuro

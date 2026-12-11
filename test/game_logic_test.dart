@@ -250,4 +250,328 @@ void main() {
       expect(bullets.single.position, const Offset(100, 150));
     });
   });
+
+  group('AsteroidSizeMetrics', () {
+    test('asigna radio y velocidad a cada tamaño', () {
+      expect(AsteroidSize.large.radius, kAsteroidLargeRadius);
+      expect(AsteroidSize.large.speed, kAsteroidLargeSpeed);
+      expect(AsteroidSize.medium.radius, kAsteroidMediumRadius);
+      expect(AsteroidSize.medium.speed, kAsteroidMediumSpeed);
+      expect(AsteroidSize.small.radius, kAsteroidSmallRadius);
+      expect(AsteroidSize.small.speed, kAsteroidSmallSpeed);
+    });
+
+    test('encadena la división hasta desaparecer', () {
+      expect(AsteroidSize.large.childSize, AsteroidSize.medium);
+      expect(AsteroidSize.medium.childSize, AsteroidSize.small);
+      expect(AsteroidSize.small.childSize, isNull);
+    });
+  });
+
+  group('spawnAsteroids', () {
+    const playArea = Size(400, 600);
+    const shipPosition = Offset(200, 300);
+
+    test('crea la oleada inicial de cuatro asteroides grandes', () {
+      final asteroids = spawnAsteroids(
+        playArea: playArea,
+        shipPosition: shipPosition,
+        random: math.Random(1),
+      );
+
+      expect(asteroids, hasLength(kInitialAsteroids));
+      for (final asteroid in asteroids) {
+        expect(asteroid.size, AsteroidSize.large);
+        expect(asteroid.vertices, hasLength(kAsteroidVertexCount));
+        expect(
+          (asteroid.position - shipPosition).distance,
+          greaterThanOrEqualTo(kAsteroidMinSpawnDistance),
+        );
+      }
+    });
+
+    test('mantiene los asteroides dentro del área con margen', () {
+      final margin = kAsteroidLargeRadius + kAsteroidSpawnMargin;
+
+      for (var seed = 0; seed < 20; seed++) {
+        final asteroids = spawnAsteroids(
+          playArea: playArea,
+          shipPosition: shipPosition,
+          random: math.Random(seed),
+        );
+
+        for (final asteroid in asteroids) {
+          expect(asteroid.position.dx, greaterThanOrEqualTo(margin));
+          expect(
+            asteroid.position.dx,
+            lessThanOrEqualTo(playArea.width - margin),
+          );
+          expect(asteroid.position.dy, greaterThanOrEqualTo(margin));
+          expect(
+            asteroid.position.dy,
+            lessThanOrEqualTo(playArea.height - margin),
+          );
+        }
+      }
+    });
+  });
+
+  group('createAsteroid', () {
+    test('genera vértices irregulares alrededor del radio', () {
+      const radius = kAsteroidMediumRadius;
+      final minDistance = radius * (1 - kAsteroidVertexVariation);
+      final maxDistance = radius * (1 + kAsteroidVertexVariation);
+
+      final asteroid = createAsteroid(
+        position: Offset.zero,
+        size: AsteroidSize.medium,
+        angle: 0,
+        random: math.Random(3),
+      );
+
+      expect(asteroid.vertices, hasLength(kAsteroidVertexCount));
+      for (final vertex in asteroid.vertices) {
+        expect(vertex.distance, greaterThanOrEqualTo(minDistance - 1e-9));
+        expect(vertex.distance, lessThanOrEqualTo(maxDistance + 1e-9));
+      }
+    });
+  });
+
+  group('updateAsteroids', () {
+    const playArea = Size(200, 300);
+
+    test('mueve el asteroide en la dirección de su ángulo', () {
+      final asteroid = Asteroid(
+        position: const Offset(100, 150),
+        angle: math.pi / 2,
+        size: AsteroidSize.small,
+        vertices: const [],
+      );
+
+      updateAsteroids(
+        asteroids: [asteroid],
+        deltaSeconds: 0.1,
+        playArea: playArea,
+      );
+
+      expect(
+        asteroid.position.dx,
+        closeTo(100 + kAsteroidSmallSpeed * 0.1, 1e-9),
+      );
+      expect(asteroid.position.dy, closeTo(150, 1e-9));
+    });
+
+    test('envuelve por los cuatro bordes', () {
+      final asteroids = [
+        Asteroid(
+          position: const Offset(220, 150),
+          angle: 0,
+          size: AsteroidSize.small,
+          vertices: const [],
+        ),
+        Asteroid(
+          position: const Offset(-20, 150),
+          angle: 0,
+          size: AsteroidSize.small,
+          vertices: const [],
+        ),
+        Asteroid(
+          position: const Offset(100, 320),
+          angle: 0,
+          size: AsteroidSize.small,
+          vertices: const [],
+        ),
+        Asteroid(
+          position: const Offset(100, -20),
+          angle: 0,
+          size: AsteroidSize.small,
+          vertices: const [],
+        ),
+      ];
+
+      updateAsteroids(
+        asteroids: asteroids,
+        deltaSeconds: 0,
+        playArea: playArea,
+      );
+
+      expect(asteroids[0].position, const Offset(-10, 150));
+      expect(asteroids[1].position, const Offset(210, 150));
+      expect(asteroids[2].position, const Offset(100, -10));
+      expect(asteroids[3].position, const Offset(100, 310));
+    });
+  });
+
+  group('splitAsteroid', () {
+    test('divide un grande en dos medianos', () {
+      final parent = createAsteroid(
+        position: const Offset(100, 100),
+        size: AsteroidSize.large,
+        angle: math.pi / 2,
+        random: math.Random(1),
+      );
+
+      final children = splitAsteroid(
+        asteroid: parent,
+        random: math.Random(2),
+      );
+
+      expect(children, hasLength(2));
+      for (final child in children) {
+        expect(child.size, AsteroidSize.medium);
+        expect(child.position, parent.position);
+        expect(child.vertices, hasLength(kAsteroidVertexCount));
+      }
+      expect(
+        children[0].angle,
+        closeTo(math.pi / 2 - kAsteroidSplitSpread, 1e-9),
+      );
+      expect(
+        children[1].angle,
+        closeTo(math.pi / 2 + kAsteroidSplitSpread, 1e-9),
+      );
+    });
+
+    test('divide un mediano en dos pequeños', () {
+      final parent = createAsteroid(
+        position: const Offset(50, 60),
+        size: AsteroidSize.medium,
+        angle: 0,
+        random: math.Random(3),
+      );
+
+      final children = splitAsteroid(
+        asteroid: parent,
+        random: math.Random(4),
+      );
+
+      expect(children, hasLength(2));
+      expect(children.every((child) => child.size == AsteroidSize.small), isTrue);
+    });
+
+    test('un pequeño no deja hijos', () {
+      final parent = createAsteroid(
+        position: const Offset(50, 60),
+        size: AsteroidSize.small,
+        angle: 0,
+        random: math.Random(5),
+      );
+
+      expect(
+        splitAsteroid(asteroid: parent, random: math.Random(6)),
+        isEmpty,
+      );
+    });
+  });
+
+  group('resolveBulletAsteroidCollisions', () {
+    Asteroid smallAt(Offset position) => createAsteroid(
+          position: position,
+          size: AsteroidSize.small,
+          angle: 0,
+          random: math.Random(1),
+        );
+
+    test('una bala dentro del radio destruye el asteroide y se consume', () {
+      final bullet = Bullet(position: const Offset(100, 100), angle: 0);
+      final asteroid = smallAt(const Offset(100, 110));
+      final bullets = [bullet];
+      final asteroids = [asteroid];
+
+      final destroyed = resolveBulletAsteroidCollisions(
+        bullets: bullets,
+        asteroids: asteroids,
+        random: math.Random(2),
+      );
+
+      expect(destroyed, [asteroid]);
+      expect(bullets, isEmpty);
+      expect(asteroids, isEmpty); // un pequeño no deja hijos
+    });
+
+    test('una bala fuera del radio no impacta', () {
+      final bullets = [
+        Bullet(position: const Offset(100, 100), angle: 0),
+      ];
+      final asteroids = [smallAt(const Offset(100, 150))];
+
+      final destroyed = resolveBulletAsteroidCollisions(
+        bullets: bullets,
+        asteroids: asteroids,
+        random: math.Random(2),
+      );
+
+      expect(destroyed, isEmpty);
+      expect(bullets, hasLength(1));
+      expect(asteroids, hasLength(1));
+    });
+
+    test('un impacto grande deja dos medianos en su lugar', () {
+      final bullets = [
+        Bullet(position: const Offset(100, 100), angle: 0),
+      ];
+      final asteroids = [
+        createAsteroid(
+          position: const Offset(100, 100),
+          size: AsteroidSize.large,
+          angle: 0,
+          random: math.Random(3),
+        ),
+      ];
+
+      resolveBulletAsteroidCollisions(
+        bullets: bullets,
+        asteroids: asteroids,
+        random: math.Random(4),
+      );
+
+      expect(bullets, isEmpty);
+      expect(asteroids, hasLength(2));
+      expect(
+        asteroids.every((asteroid) => asteroid.size == AsteroidSize.medium),
+        isTrue,
+      );
+    });
+
+    test('una bala impacta como máximo un asteroide', () {
+      final bullets = [
+        Bullet(position: const Offset(100, 100), angle: 0),
+      ];
+      final asteroids = [
+        smallAt(const Offset(100, 100)),
+        smallAt(const Offset(100, 100)),
+      ];
+
+      final destroyed = resolveBulletAsteroidCollisions(
+        bullets: bullets,
+        asteroids: asteroids,
+        random: math.Random(2),
+      );
+
+      expect(destroyed, hasLength(1));
+      expect(bullets, isEmpty);
+      expect(asteroids, hasLength(1));
+    });
+
+    test('dos balas pueden destruir dos asteroides', () {
+      final bullets = [
+        Bullet(position: const Offset(100, 100), angle: 0),
+        Bullet(position: const Offset(100, 200), angle: 0),
+      ];
+      final asteroids = [
+        smallAt(const Offset(105, 100)),
+        smallAt(const Offset(100, 205)),
+      ];
+
+      final destroyed = resolveBulletAsteroidCollisions(
+        bullets: bullets,
+        asteroids: asteroids,
+        random: math.Random(2),
+      );
+
+      expect(destroyed, hasLength(2));
+      expect(bullets, isEmpty);
+      expect(asteroids, isEmpty);
+    });
+  });
 }
