@@ -3,7 +3,7 @@ import 'dart:ui' show Offset;
 /// Entidades del juego.
 ///
 /// La nave existe desde la fase 2, `Bullet` desde la fase 4 y `Asteroid`
-/// llegará en la fase 5, para no dejar código sin usar.
+/// desde la fase 5.
 class Ship {
   /// Posición en píxeles dentro del área de juego.
   ///
@@ -26,4 +26,31 @@ class Bullet {
 
   /// Ángulo en radianes respecto a la vertical; `0` apunta hacia arriba.
   final double angle;
+}
+
+/// Tamaño de un asteroide. La división va grande → mediano → pequeño.
+enum AsteroidSize { large, medium, small }
+
+/// Asteroide que cruza el área en línea recta y se divide al ser destruido.
+class Asteroid {
+  Asteroid({
+    required this.position,
+    required this.angle,
+    required this.size,
+    required this.vertices,
+  });
+
+  /// Posición en píxeles dentro del área de juego.
+  Offset position;
+
+  /// Ángulo de viaje en radianes respecto a la vertical; `0` apunta arriba.
+  final double angle;
+
+  /// Tamaño actual; determina radio, velocidad y división.
+  final AsteroidSize size;
+
+  /// Vértices del polígono irregular, relativos al centro.
+  ///
+  /// Se generan una sola vez para que la silueta no parpadee entre cuadros.
+  final List<Offset> vertices;
 }

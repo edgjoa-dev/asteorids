@@ -6,15 +6,35 @@ import 'models.dart';
 /// Dibuja los elementos del área de juego con `CustomPainter`.
 ///
 /// La nave existe desde la fase 2, las balas desde la fase 4 y los asteroides
-/// llegarán en la fase 5.
+/// desde la fase 5.
 class GamePainter extends CustomPainter {
-  GamePainter({required this.ship, required this.bullets});
+  GamePainter({
+    required this.ship,
+    required this.bullets,
+    required this.asteroids,
+  });
 
   final Ship ship;
   final List<Bullet> bullets;
+  final List<Asteroid> asteroids;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final asteroidPaint = Paint()
+      ..color = kGameForegroundColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = kAsteroidStrokeWidth
+      ..strokeJoin = StrokeJoin.round;
+
+    // Los asteroides van detrás de balas y nave.
+    for (final asteroid in asteroids) {
+      canvas.save();
+      canvas.translate(asteroid.position.dx, asteroid.position.dy);
+      final path = Path()..addPolygon(asteroid.vertices, true);
+      canvas.drawPath(path, asteroidPaint);
+      canvas.restore();
+    }
+
     final bulletPaint = Paint()
       ..color = kGameForegroundColor
       ..style = PaintingStyle.stroke
@@ -60,8 +80,8 @@ class GamePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(CustomPainter oldDelegate) {
-    // La nave se muta sobre la misma instancia, así que se repinta siempre
-    // que Flutter lo solicite.
+    // Las entidades se mutan sobre las mismas instancias, así que se repinta
+    // siempre que Flutter lo solicite.
     return true;
   }
 }

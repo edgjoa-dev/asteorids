@@ -29,15 +29,15 @@ flutter run
 - **`package:flutter/material.dart` está deprecado en esta versión.** Importar `package:material_ui/material_ui.dart` (ya en `pubspec.yaml`). No "arreglar" los imports volviendo a `flutter/material.dart`.
 - No modificar `pubspec.lock` a mano; usar pub.
 
-## Estructura (fases 2 a 4 implementadas; el resto llega en sus fases)
+## Estructura (fases 2 a 5 implementadas; el resto llega en sus fases)
 ```
 lib/main.dart                 # App, orientación vertical y tema oscuro
-lib/game/game_screen.dart     # pantalla, HUD, estado y bucle Ticker (fases 3 y 4)
-lib/game/game_logic.dart      # constantes + lógica de movimiento y disparo, sin widgets
-lib/game/game_painter.dart    # CustomPainter
-lib/game/models.dart          # Ship y Bullet (Asteroid en la fase 5)
+lib/game/game_screen.dart     # pantalla, HUD, estado y bucle Ticker (fases 3 a 5)
+lib/game/game_logic.dart      # constantes + lógica de nave, disparo y asteroides
+lib/game/game_painter.dart    # CustomPainter (nave, balas y asteroides)
+lib/game/models.dart          # Ship, Bullet y Asteroid
 lib/widgets/controls.dart     # cruz de dirección + disparo (dirección y disparo conectados)
-test/game_logic_test.dart     # pruebas de la lógica (nave, movimiento, bordes, disparo)
+test/game_logic_test.dart     # pruebas de la lógica (nave, disparo, asteroides)
 ```
 
 ## Git / CI (PLAN.md)
@@ -52,10 +52,10 @@ test/game_logic_test.dart     # pruebas de la lógica (nave, movimiento, bordes,
 - [x] 2. Base (estructura, pantalla negra, nave, controles)
 - [x] 3. Movimiento (bucle Ticker, mover/girar la nave, diagonales, bordes)
 - [x] 4. Disparo
-- [ ] 5. Asteroides
+- [x] 5. Asteroides (aparición, movimiento, colisión con balas y división)
 - [ ] 6. Partida (vidas, puntaje, oleadas, Game Over, reinicio)
 
 ## Otros
-- Vibraciones (`HapticFeedback`): los botones ya vibran al presionarse (`lightImpact`) desde la fase 2. Las vibraciones de muerte y eventos especiales (p. ej. destruir un asteroide) se agregan en las fases 5/6, no antes.
+- Vibraciones (`HapticFeedback`): los botones vibran al presionarse (`lightImpact`) desde la fase 2; destruir un asteroide produce `mediumImpact` desde la fase 5. Las vibraciones de muerte llegan en la fase 6.
 - `PLAN.md` puede tener cambios sin commitear: revisar `git status`/`git diff` antes de editar y no descartarlos.
 - `README.md` resume el proyecto y el estado de fases; el detalle de arquitectura está en `docs/arquitectura.md` y `PLAN.md` manda si difieren.

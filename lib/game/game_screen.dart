@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/scheduler.dart' show Ticker;
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/controls.dart';
@@ -9,8 +12,8 @@ import 'models.dart';
 /// Pantalla del juego con tres zonas (PLAN.md):
 /// arriba puntaje y vidas, al centro el área de juego y abajo los controles.
 ///
-/// Contiene el bucle del juego: un `Ticker` actualiza la nave y las balas en
-/// cada cuadro y fuerza el repintado.
+/// Contiene el bucle del juego: un `Ticker` actualiza la nave, las balas y los
+/// asteroides en cada cuadro y fuerza el repintado.
 class GameScreen extends StatefulWidget {
   const GameScreen({super.key});
 
@@ -25,6 +28,10 @@ class _GameScreenState extends State<GameScreen>
   // Balas activas (fase 4). Se mutan en el mismo lugar para no recrear la
   // lista en cada tick.
   final List<Bullet> _bullets = [];
+
+  // Asteroides activos (fase 5), mutados igual que las balas.
+  final List<Asteroid> _asteroids = [];
+  final math.Random _random = math.Random();
 
   // Direcciones pulsadas ahora, de la más reciente a la más antigua: la nave
   // apunta a la primera de la lista y se mueve con todas a la vez.
@@ -61,15 +68,19 @@ class _GameScreenState extends State<GameScreen>
         (elapsed - _lastTick).inMicroseconds / Duration.microsecondsPerSecond;
     _lastTick = elapsed;
 
-    // Sin área conocida no hay nada que actualizar; y sin direcciones ni
-    // balas no hay nada visual que repintar, así que se evita el rebuild.
+    // Sin área conocida no hay nada que actualizar; y sin direcciones, balas
+    // ni asteroides no hay nada visual que repintar, así que se evita el
+    // rebuild.
     if (_playAreaSize == Size.zero) return;
-    if (_heldDirections.isEmpty && _bullets.isEmpty) return;
+    if (_heldDirections.isEmpty && _bullets.isEmpty && _asteroids.isEmpty) {
+      return;
+    }
 
     final cappedDelta = deltaSeconds > kMaxFrameDeltaSeconds
         ? kMaxFrameDeltaSeconds
         : deltaSeconds;
 
+    var destroyedAsteroids = <Asteroid>[];
     setState(() {
       updateShip(
         ship: _ship,
@@ -82,7 +93,32 @@ class _GameScreenState extends State<GameScreen>
         deltaSeconds: cappedDelta,
         playArea: _playAreaSize,
       );
+      updateAsteroids(
+        asteroids: _asteroids,
+        deltaSeconds: cappedDelta,
+        playArea: _playAreaSize,
+      );
+      destroyedAsteroids = resolveBulletAsteroidCollisions(
+        bullets: _bullets,
+        asteroids: _asteroids,
+        random: _random,
+      );
+      // Hasta la fase 6 no hay oleadas con incremento: al vaciarse el área se
+      // repuebla con otros 4 grandes para poder seguir jugando.
+      if (destroyedAsteroids.isNotEmpty && _asteroids.isEmpty) {
+        _asteroids.addAll(
+          spawnAsteroids(
+            playArea: _playAreaSize,
+            shipPosition: _ship.position,
+            random: _random,
+          ),
+        );
+      }
     });
+
+    if (destroyedAsteroids.isNotEmpty) {
+      HapticFeedback.mediumImpact();
+    }
   }
 
   void _handleDirectionDown(ControlDirection direction) {
@@ -122,13 +158,24 @@ class _GameScreenState extends State<GameScreen>
                     if (!_isShipPlaced) {
                       _ship.position = size.center(Offset.zero);
                       _isShipPlaced = true;
+                      _asteroids.addAll(
+                        spawnAsteroids(
+                          playArea: size,
+                          shipPosition: _ship.position,
+                          random: _random,
+                        ),
+                      );
                     }
                   }
                   // Recorta el área para que la nave al envolverse no invada
                   // el HUD ni los controles.
                   return ClipRect(
                     child: CustomPaint(
-                      painter: GamePainter(ship: _ship, bullets: _bullets),
+                      painter: GamePainter(
+                        ship: _ship,
+                        bullets: _bullets,
+                        asteroids: _asteroids,
+                      ),
                       child: const SizedBox.expand(),
                     ),
                   );

@@ -15,7 +15,7 @@ lib/
     game_screen.dart        # Pantalla: layout de 3 zonas y estado (HUD)
     game_logic.dart         # Constantes ajustables del juego (sin widgets)
     game_painter.dart       # CustomPainter: dibuja nave / balas / asteroides
-    models.dart             # Entidades: Ship y Bullet (Asteroid en la fase 5)
+    models.dart             # Entidades: Ship, Bullet y Asteroid
   widgets/
     controls.dart           # Cruz de dirección + botón de disparo (multitáctil)
 docs/
@@ -30,12 +30,12 @@ test/
 main.dart
   └─ GameScreen (StatefulWidget)
        ├─ HUD (arriba)          → texto blanco con puntaje y vidas
-       ├─ CustomPaint (centro)  → GamePainter(ship, bullets) dibuja el área
+       ├─ CustomPaint (centro)  → GamePainter(ship, bullets, asteroids)
        └─ Controls (abajo)      → callbacks onDirectionDown/Up y onFire
 ```
 
 - `GameScreen` es el único lugar con estado de UI. Las entidades (`Ship`,
-  `Bullet`) se crean ahí y se pasan al pintor.
+  `Bullet` y `Asteroid`) se crean ahí y se pasan al pintor.
 - `GamePainter` no tiene estado del juego: solo recibe entidades y las dibuja
   en píxeles del área de juego.
 - `game_logic.dart` concentra **todas** las constantes ajustables (colores,
@@ -92,6 +92,37 @@ main.dart
 - **Dibujo:** cada bala es un segmento de `kBulletLength` centrado en su
   posición y rotado por su ángulo, con el mismo estilo de línea blanca.
 
+## Asteroides (fase 5)
+
+- **Entidad:** `Asteroid` guarda una `position` mutable, el `angle` fijo de
+  viaje, un `AsteroidSize` (`large`, `medium`, `small`) y sus `vertices`
+  relativos al centro. Los vértices forman un polígono irregular que se genera
+  una sola vez, para que la silueta no cambie ni parpadee entre cuadros.
+- **Tamaños:** la extensión `AsteroidSizeMetrics` concentra radio, velocidad y
+  siguiente tamaño. Grande: radio 42 / 55 px/s → 2 medianos. Mediano: 26 / 85
+  → 2 pequeños. Pequeño: 15 / 120 → desaparece. Todos los valores son
+  constantes ajustables en `game_logic.dart`.
+- **Aparición (`spawnAsteroids`):** crea 4 asteroides grandes con dirección
+  aleatoria. Sortea posiciones dentro del área con margen y a una distancia
+  mínima de 160 px de la nave, con un número acotado de intentos; si el área no
+  permite esa distancia, usa la candidata más lejana (nunca se queda en bucle).
+  El `Random` se inyecta para poder probar la aparición con semillas.
+- **Movimiento (`updateAsteroids`):** avance recto por
+  `velocidad * deltaSeconds` y `wrapCoordinate` con margen igual al radio, así
+  el asteroide sale completo antes de reaparecer por el lado opuesto.
+- **Colisiones (`resolveBulletAsteroidCollisions`):** distancia entre centros
+  menor o igual a `radio + kBulletCollisionRadius`. Cada bala consume como
+  máximo un asteroide. Los impactos eliminan la bala y el asteroide, y agregan
+  los hijos en el centro del padre con ángulos `padre ± kAsteroidSplitSpread`.
+  Devuelve la lista de destruidos para el haptic (y el puntaje en la fase 6).
+- **Repoblación provisional:** en la fase 5, si una colisión deja el área sin
+  asteroides, se genera otra oleada de 4 grandes. El incremento de uno por
+  oleada y el puntaje pertenecen a la fase 6.
+- **Haptics:** destruir un asteroide dispara `HapticFeedback.mediumImpact`
+  una vez por tick con impactos.
+- **Dibujo:** cada asteroide se dibuja como polígono cerrado con
+  `Path.addPolygon`, detrás de balas y nave.
+
 ## Convención de fases
 
 Cada fase sigue el mismo patrón:
@@ -102,16 +133,6 @@ Cada fase sigue el mismo patrón:
 4. Conectar estado y callbacks en `game_screen.dart` / `controls.dart`.
 5. Agregar pruebas en `test/game_logic_test.dart` cuando haya lógica.
 6. Actualizar `docs/`, `README.md`, `AGENTS.md` y `PLAN.md`.
-
-### Ejemplo: agregar la entidad `Asteroid` (fase 5)
-
-1. `models.dart`: `class Asteroid { Offset position; double angle; ... }`.
-2. `game_logic.dart`: constantes (`kAsteroidSpeed`, tamaños) y funciones de
-   aparición/movimiento con envoltura en los bordes.
-3. `game_screen.dart`: lista de asteroides y llamada a su `update` en el tick.
-4. `game_painter.dart`: dibujar cada asteroide como polígono irregular blanco.
-5. `game_logic.dart`: colisiones por distancia entre círculos y división.
-6. Pruebas en `test/game_logic_test.dart` y actualización de `docs/`.
 
 ## Convenciones de código
 

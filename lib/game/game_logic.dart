@@ -23,6 +23,23 @@ const double kBulletSpeed = 520; // píxeles por segundo
 const double kBulletLength = 10;
 const double kBulletStrokeWidth = 2.5;
 const int kMaxBullets = 5; // máximo de balas activas en pantalla
+const double kBulletCollisionRadius = 3;
+
+// Asteroides.
+const int kInitialAsteroids = 4;
+const double kAsteroidLargeRadius = 42;
+const double kAsteroidMediumRadius = 26;
+const double kAsteroidSmallRadius = 15;
+const double kAsteroidLargeSpeed = 55; // píxeles por segundo
+const double kAsteroidMediumSpeed = 85;
+const double kAsteroidSmallSpeed = 120;
+const double kAsteroidStrokeWidth = 2.5;
+const double kAsteroidSpawnMargin = 10;
+const double kAsteroidMinSpawnDistance = 160; // desde el centro de la nave
+const int kAsteroidSpawnAttempts = 50;
+const int kAsteroidVertexCount = 10;
+const double kAsteroidVertexVariation = 0.22;
+const double kAsteroidSplitSpread = math.pi / 5; // 36° a cada lado
 
 // Controles táctiles.
 const double kControlButtonSize = 58;
@@ -163,4 +180,206 @@ void updateBullets({
         bullet.position.dy < 0 ||
         bullet.position.dy > playArea.height,
   );
+}
+
+/// Radio, velocidad y siguiente tamaño de cada tipo de asteroide.
+extension AsteroidSizeMetrics on AsteroidSize {
+  double get radius {
+    switch (this) {
+      case AsteroidSize.large:
+        return kAsteroidLargeRadius;
+      case AsteroidSize.medium:
+        return kAsteroidMediumRadius;
+      case AsteroidSize.small:
+        return kAsteroidSmallRadius;
+    }
+  }
+
+  double get speed {
+    switch (this) {
+      case AsteroidSize.large:
+        return kAsteroidLargeSpeed;
+      case AsteroidSize.medium:
+        return kAsteroidMediumSpeed;
+      case AsteroidSize.small:
+        return kAsteroidSmallSpeed;
+    }
+  }
+
+  /// Tamaño en que se divide; `null` si es el más pequeño.
+  AsteroidSize? get childSize {
+    switch (this) {
+      case AsteroidSize.large:
+        return AsteroidSize.medium;
+      case AsteroidSize.medium:
+        return AsteroidSize.small;
+      case AsteroidSize.small:
+        return null;
+    }
+  }
+}
+
+/// Genera los vértices de un polígono irregular alrededor del centro.
+List<Offset> _buildAsteroidVertices({
+  required double radius,
+  required math.Random random,
+}) {
+  final vertices = <Offset>[];
+  for (var index = 0; index < kAsteroidVertexCount; index++) {
+    final angle = 2 * math.pi * index / kAsteroidVertexCount;
+    final variation = 1 -
+        kAsteroidVertexVariation +
+        random.nextDouble() * 2 * kAsteroidVertexVariation;
+    vertices.add(
+      Offset(math.cos(angle), math.sin(angle)) * (radius * variation),
+    );
+  }
+  return vertices;
+}
+
+/// Crea un asteroide con forma irregular y una dirección de viaje.
+Asteroid createAsteroid({
+  required Offset position,
+  required AsteroidSize size,
+  required double angle,
+  required math.Random random,
+}) {
+  return Asteroid(
+    position: position,
+    angle: angle,
+    size: size,
+    vertices: _buildAsteroidVertices(radius: size.radius, random: random),
+  );
+}
+
+/// Elige un punto aleatorio dentro del área, lo más lejos posible de la nave.
+///
+/// Intenta [kAsteroidSpawnAttempts] veces; si el área es demasiado pequeña
+/// para respetar [kAsteroidMinSpawnDistance], devuelve la candidata más lejana
+/// en lugar de repetir el sorteo sin fin.
+Offset _randomSpawnPosition({
+  required Size playArea,
+  required Offset shipPosition,
+  required double radius,
+  required math.Random random,
+}) {
+  final minX = radius + kAsteroidSpawnMargin;
+  final minY = radius + kAsteroidSpawnMargin;
+  final maxX = playArea.width - radius - kAsteroidSpawnMargin;
+  final maxY = playArea.height - radius - kAsteroidSpawnMargin;
+
+  // Área demasiado estrecha: no hay margen para sortear.
+  if (maxX <= minX || maxY <= minY) return playArea.center(Offset.zero);
+
+  var best = Offset(minX, minY);
+  var bestDistance = -1.0;
+  for (var attempt = 0; attempt < kAsteroidSpawnAttempts; attempt++) {
+    final candidate = Offset(
+      minX + random.nextDouble() * (maxX - minX),
+      minY + random.nextDouble() * (maxY - minY),
+    );
+    final distance = (candidate - shipPosition).distance;
+    if (distance > bestDistance) {
+      best = candidate;
+      bestDistance = distance;
+    }
+    if (distance >= kAsteroidMinSpawnDistance) return candidate;
+  }
+  return best;
+}
+
+/// Crea una oleada de asteroides grandes lejos de la nave.
+///
+/// En la fase 5 todas las oleadas son de [count] asteroides grandes; el
+/// incremento de uno por oleada llega en la fase 6.
+List<Asteroid> spawnAsteroids({
+  required Size playArea,
+  required Offset shipPosition,
+  required math.Random random,
+  int count = kInitialAsteroids,
+}) {
+  return [
+    for (var index = 0; index < count; index++)
+      createAsteroid(
+        position: _randomSpawnPosition(
+          playArea: playArea,
+          shipPosition: shipPosition,
+          radius: kAsteroidLargeRadius,
+          random: random,
+        ),
+        size: AsteroidSize.large,
+        angle: random.nextDouble() * 2 * math.pi,
+        random: random,
+      ),
+  ];
+}
+
+/// Avanza los asteroides en línea recta y los envuelve al salir del área.
+void updateAsteroids({
+  required List<Asteroid> asteroids,
+  required double deltaSeconds,
+  required Size playArea,
+}) {
+  for (final asteroid in asteroids) {
+    final radius = asteroid.size.radius;
+    final step = asteroid.size.speed * deltaSeconds;
+    final next = asteroid.position + forwardVector(asteroid.angle) * step;
+    asteroid.position = Offset(
+      wrapCoordinate(next.dx, -radius, playArea.width + radius),
+      wrapCoordinate(next.dy, -radius, playArea.height + radius),
+    );
+  }
+}
+
+/// Divide un asteroide en dos del tamaño inmediatamente inferior.
+///
+/// Los hijos nacen en el centro del padre y salen en diagonal respecto a su
+/// dirección. Un asteroide pequeño desaparece y devuelve una lista vacía.
+List<Asteroid> splitAsteroid({
+  required Asteroid asteroid,
+  required math.Random random,
+}) {
+  final childSize = asteroid.size.childSize;
+  if (childSize == null) return const [];
+  return [
+    for (final sign in const [-1.0, 1.0])
+      createAsteroid(
+        position: asteroid.position,
+        size: childSize,
+        angle: asteroid.angle + sign * kAsteroidSplitSpread,
+        random: random,
+      ),
+  ];
+}
+
+/// Resuelve los impactos de balas contra asteroides y devuelve los destruidos.
+///
+/// Cada bala impacta como máximo un asteroide. Los asteroides destruidos se
+/// reemplazan por sus hijos; uno pequeño no deja hijos.
+List<Asteroid> resolveBulletAsteroidCollisions({
+  required List<Bullet> bullets,
+  required List<Asteroid> asteroids,
+  required math.Random random,
+}) {
+  final consumedBullets = <Bullet>{};
+  final destroyed = <Asteroid>[];
+
+  for (final bullet in bullets) {
+    for (final asteroid in asteroids) {
+      if (destroyed.contains(asteroid)) continue;
+      final hitDistance = asteroid.size.radius + kBulletCollisionRadius;
+      if ((bullet.position - asteroid.position).distance <= hitDistance) {
+        consumedBullets.add(bullet);
+        destroyed.add(asteroid);
+        break;
+      }
+    }
+  }
+
+  bullets.removeWhere(consumedBullets.contains);
+  asteroids.removeWhere(destroyed.contains);
+  for (final asteroid in destroyed) {
+    asteroids.addAll(splitAsteroid(asteroid: asteroid, random: random));
+  }
+  return destroyed;
 }
