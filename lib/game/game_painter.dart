@@ -14,7 +14,6 @@ class GamePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
     final shipPaint = Paint()
       ..color = kGameForegroundColor
       ..style = PaintingStyle.stroke
@@ -23,7 +22,7 @@ class GamePainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round;
 
     canvas.save();
-    canvas.translate(center.dx, center.dy);
+    canvas.translate(ship.position.dx, ship.position.dy);
     canvas.rotate(ship.angle);
     canvas.drawPath(_shipPath(), shipPaint);
     canvas.restore();
