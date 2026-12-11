@@ -15,7 +15,7 @@ Sin imágenes ni sonidos: solo líneas blancas sobre fondo negro, dibujadas con
 - [x] 2. Base (estructura, pantalla negra, nave, controles)
 - [x] 3. Movimiento (bucle Ticker, mover/girar la nave, diagonales, bordes)
 - [x] 4. Disparo
-- [x] 5. Asteroides
+- [ ] 5. Asteroides
 - [ ] 6. Partida (vidas, puntaje, oleadas, Game Over, reinicio)
 
 ## Estructura
@@ -25,7 +25,7 @@ lib/main.dart              # App, orientación vertical y tema oscuro
 lib/game/game_screen.dart  # Pantalla: HUD, área de juego y controles
 lib/game/game_logic.dart   # Constantes ajustables (sin widgets)
 lib/game/game_painter.dart # CustomPainter (nave, balas, asteroides)
-lib/game/models.dart       # Ship, Bullet y Asteroid
+lib/game/models.dart       # Ship y Bullet (Asteroid en la fase 5)
 lib/widgets/controls.dart   # Cruz de dirección + botón de disparo
 ```
 

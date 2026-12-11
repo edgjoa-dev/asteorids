@@ -75,7 +75,7 @@ test/
 - [x] **2. Base:** proyecto, estructura, pantalla negra, nave dibujada y controles visibles.
 - [x] **3. Movimiento:** bucle del juego, mover y girar la nave, bordes y retro alimenación al usuario con haptics.
 - [x] **4. Disparo:** balas y multitáctil.
-- [x] **5. Asteroides:** aparición, movimiento, colisiones con balas y división.
+- [ ] **5. Asteroides:** aparición, movimiento, colisiones con balas y división.
 - [ ] **6. Partida:** vidas, puntaje, oleadas, Game Over y reinicio.
 
 ## Comandos
