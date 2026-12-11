@@ -15,7 +15,7 @@ lib/
     game_screen.dart        # Pantalla: layout de 3 zonas y estado (HUD)
     game_logic.dart         # Constantes ajustables del juego (sin widgets)
     game_painter.dart       # CustomPainter: dibuja nave / balas / asteroides
-    models.dart             # Entidades: Ship (y luego Bullet, Asteroid)
+    models.dart             # Entidades: Ship y Bullet (Asteroid en la fase 5)
   widgets/
     controls.dart           # Cruz de dirección + botón de disparo (multitáctil)
 docs/
@@ -30,12 +30,12 @@ test/
 main.dart
   └─ GameScreen (StatefulWidget)
        ├─ HUD (arriba)          → texto blanco con puntaje y vidas
-       ├─ CustomPaint (centro)  → GamePainter(ship) dibuja el área de juego
+       ├─ CustomPaint (centro)  → GamePainter(ship, bullets) dibuja el área
        └─ Controls (abajo)      → callbacks onDirectionDown/Up y onFire
 ```
 
-- `GameScreen` es el único lugar con estado de UI. Las entidades (`Ship`)
-  se crean ahí y se pasan al pintor.
+- `GameScreen` es el único lugar con estado de UI. Las entidades (`Ship`,
+  `Bullet`) se crean ahí y se pasan al pintor.
 - `GamePainter` no tiene estado del juego: solo recibe entidades y las dibuja
   en píxeles del área de juego.
 - `game_logic.dart` concentra **todas** las constantes ajustables (colores,
@@ -43,8 +43,8 @@ main.dart
   `dart:ui`, `dart:math` y `models.dart`. Vive ahí también `ControlDirection`
   (con su ángulo y vector unitario) para poder probar el movimiento sin
   depender de la UI.
-- `Controls` recibe callbacks opcionales: los de dirección están conectados
-  desde la fase 3; `onFire` deja de ser `null` en la fase 4.
+- `Controls` recibe callbacks opcionales: los de dirección y `onFire` están
+  conectados desde las fases 3 y 4.
 
 ## Bucle y movimiento (fase 3)
 
@@ -72,6 +72,26 @@ main.dart
 - **Haptics:** los botones mantienen el `lightImpact` de la fase 2. Las
   vibraciones de muerte y eventos especiales quedan para las fases 5/6.
 
+## Disparo (fase 4)
+
+- **Entidad:** `Bullet` guarda una `position` mutable y el `angle` fijo del
+  disparo (`0` = arriba), así que viaja en línea recta.
+- **Origen:** `fireBullet` en `game_logic.dart` coloca la bala en la punta de
+  la nave (`ship.position + forwardVector(angle) * kShipSize`) y devuelve
+  `null` si ya hay `kMaxBullets` (5) activas: los toques extra se ignoran.
+  La regla vive en la lógica para poder probarla sin widgets.
+- **Avance y límites:** `updateBullets` mueve cada bala con
+  `kBulletSpeed * deltaSeconds` y elimina con `removeWhere` las que salen del
+  rectángulo del área. A diferencia de la nave, las balas no se envuelven.
+- **Entrada:** `Controls.onFire` está conectado a `GameScreen._handleFire` y
+  se dispara una vez por `onPointerDown` (el toque sostenido no repite). Como
+  cada botón usa su propio `Listener`, se puede mover y disparar a la vez con
+  dos dedos.
+- **Bucle:** el `Ticker` no se detiene cuando no hay direcciones pulsadas si
+  quedan balas en vuelo; solo evita `setState` cuando no hay nada que mover.
+- **Dibujo:** cada bala es un segmento de `kBulletLength` centrado en su
+  posición y rotado por su ángulo, con el mismo estilo de línea blanca.
+
 ## Convención de fases
 
 Cada fase sigue el mismo patrón:
@@ -83,13 +103,15 @@ Cada fase sigue el mismo patrón:
 5. Agregar pruebas en `test/game_logic_test.dart` cuando haya lógica.
 6. Actualizar `docs/`, `README.md`, `AGENTS.md` y `PLAN.md`.
 
-### Ejemplo: agregar la entidad `Bullet` (fase 4)
+### Ejemplo: agregar la entidad `Asteroid` (fase 5)
 
-1. `models.dart`: `class Bullet { Offset position; double angle; }`
-2. `game_logic.dart`: `kBulletSpeed`, `kMaxBullets = 5`.
-3. `game_screen.dart`: lista de balas + `Ticker` (fase 3) que las avanza.
-4. `game_painter.dart`: dibujar cada bala como círculo/línea blanca.
-5. `Controls.onFire` deja de ser `null`.
+1. `models.dart`: `class Asteroid { Offset position; double angle; ... }`.
+2. `game_logic.dart`: constantes (`kAsteroidSpeed`, tamaños) y funciones de
+   aparición/movimiento con envoltura en los bordes.
+3. `game_screen.dart`: lista de asteroides y llamada a su `update` en el tick.
+4. `game_painter.dart`: dibujar cada asteroide como polígono irregular blanco.
+5. `game_logic.dart`: colisiones por distancia entre círculos y división.
+6. Pruebas en `test/game_logic_test.dart` y actualización de `docs/`.
 
 ## Convenciones de código
 

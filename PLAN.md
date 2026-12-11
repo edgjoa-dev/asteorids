@@ -74,7 +74,7 @@ test/
 - [x] **1. CI:** Crear el workflow para implementar CI en repo de github con github actions.
 - [x] **2. Base:** proyecto, estructura, pantalla negra, nave dibujada y controles visibles.
 - [x] **3. Movimiento:** bucle del juego, mover y girar la nave, bordes y retro alimenación al usuario con haptics.
-- [ ] **4. Disparo:** balas y multitáctil.
+- [x] **4. Disparo:** balas y multitáctil.
 - [ ] **5. Asteroides:** aparición, movimiento, colisiones con balas y división.
 - [ ] **6. Partida:** vidas, puntaje, oleadas, Game Over y reinicio.
 
