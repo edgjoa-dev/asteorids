@@ -21,7 +21,7 @@ lib/
 docs/
   arquitectura.md           # Este documento
 test/
-  game_logic_test.dart      # Pruebas de lógica (aún no existe; fase 3)
+  game_logic_test.dart      # Pruebas de la lógica (fase 3 en adelante)
 ```
 
 ## Flujo de datos
@@ -39,10 +39,38 @@ main.dart
 - `GamePainter` no tiene estado del juego: solo recibe entidades y las dibuja
   en píxeles del área de juego.
 - `game_logic.dart` concentra **todas** las constantes ajustables (colores,
-  tamaños, vidas, y más adelante velocidades y límites). No importa de
-  `material_ui`: solo `dart:ui` para `Color`.
-- `Controls` recibe callbacks opcionales: en la fase 2 están sin conectar;
-  la fase 3 conecta el movimiento y la fase 4 el disparo.
+  tamaños, vidas, velocidades y límites). No importa de `material_ui`: solo
+  `dart:ui`, `dart:math` y `models.dart`. Vive ahí también `ControlDirection`
+  (con su ángulo y vector unitario) para poder probar el movimiento sin
+  depender de la UI.
+- `Controls` recibe callbacks opcionales: los de dirección están conectados
+  desde la fase 3; `onFire` deja de ser `null` en la fase 4.
+
+## Bucle y movimiento (fase 3)
+
+- **Bucle:** `GameScreen` usa `SingleTickerProviderStateMixin` y arranca un
+  `Ticker` en `initState`; cada tick calcula el tiempo transcurrido en
+  segundos y lo pasa a la lógica. El delta se limita a
+  `kMaxFrameDeltaSeconds` para evitar saltos si la app vuelve de segundo
+  plano, y el `Ticker` se libera en `dispose()`.
+- **Sin repintados inútiles:** si no hay direcciones pulsadas o aún no se
+  conoce el tamaño del área de juego, el tick no llama a `setState`.
+- **Estado de entrada:** `GameScreen` guarda `_heldDirections` (lista ordenada
+  sin duplicados): alta en `onDirectionDown`, baja en `onDirectionUp`.
+- **Movimiento (`updateShip` en `game_logic.dart`):** suma los vectores
+  unitarios de las direcciones pulsadas y los normaliza (dos teclas a la vez
+  dan diagonal con la misma velocidad), avanza `kShipSpeed * deltaSeconds`
+  sin inercia y apunta a la última dirección pulsada. Direcciones opuestas se
+  cancelan. Sin pulsaciones no cambia nada.
+- **Posición:** la nave tiene `Offset position`. El tamaño real del área de
+  juego se conoce con un `LayoutBuilder` en el `Expanded`; la primera vez se
+  centra la nave. El `CustomPaint` va dentro de un `ClipRect` para que la
+  nave al envolverse no invada el HUD ni los controles.
+- **Bordes:** `wrapCoordinate` envuelve cada eje dentro de
+  `[-kShipSize, tamaño + kShipSize]`, así la nave sale completa antes de
+  reaparecer por el lado opuesto.
+- **Haptics:** los botones mantienen el `lightImpact` de la fase 2. Las
+  vibraciones de muerte y eventos especiales quedan para las fases 5/6.
 
 ## Convención de fases
 
@@ -81,7 +109,7 @@ Cada fase sigue el mismo patrón:
 
 ```bash
 flutter analyze   # sin errores = requisito para cerrar fase
-flutter test      # disponible desde la fase 3 (crea test/)
+flutter test      # pruebas de lógica (test/game_logic_test.dart, desde fase 3)
 flutter run
 ```
 

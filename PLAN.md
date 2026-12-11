@@ -25,6 +25,7 @@ Un juego tipo Asteroids, lo más simple posible: una nave, asteroides y disparos
 - rama de integración: develop
 - rama de producción: main
 - flujo: cada funcionalidad se creara su propia rama con el formato "future/NombreFuncionalidaNueva" y se requiere hacer pull request para integrarla a la rama "develop". Si todo es correcto la rama se integra y se borrará automaticamente para mantener limpio el repo de github. Cabe señalar que el repo ya está configurado para no hacer merge directo a main, por lo que se requiere un pullrequest forsozo.
+- 
 
 ## Pantalla
 - Arriba: puntaje y vidas.
@@ -72,7 +73,7 @@ test/
 ## Fases
 - [x] **1. CI:** Crear el workflow para implementar CI en repo de github con github actions.
 - [x] **2. Base:** proyecto, estructura, pantalla negra, nave dibujada y controles visibles.
-- [ ] **3. Movimiento:** bucle del juego, mover y girar la nave, bordes.
+- [x] **3. Movimiento:** bucle del juego, mover y girar la nave, bordes y retro alimenación al usuario con haptics.
 - [ ] **4. Disparo:** balas y multitáctil.
 - [ ] **5. Asteroides:** aparición, movimiento, colisiones con balas y división.
 - [ ] **6. Partida:** vidas, puntaje, oleadas, Game Over y reinicio.

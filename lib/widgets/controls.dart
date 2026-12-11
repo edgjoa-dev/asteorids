@@ -3,14 +3,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../game/game_logic.dart';
 
-/// Direcciones de la cruz de control.
-enum ControlDirection { up, down, left, right }
-
 /// Controles táctiles: cruz de dirección a la izquierda y botón de disparo
 /// a la derecha, fuera del área de juego.
 ///
-/// Los callbacks llegan sin conectar: la fase 3 (movimiento) usa
-/// `onDirectionDown`/`onDirectionUp` y la fase 4 (disparo) usa `onFire`.
+/// `ControlDirection` vive en `game_logic.dart` para poder probar el
+/// movimiento sin widgets. Los callbacks de dirección se conectan en la
+/// fase 3 (movimiento) y `onFire` en la fase 4 (disparo).
 class Controls extends StatelessWidget {
   const Controls({
     super.key,

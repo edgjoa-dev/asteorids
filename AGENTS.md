@@ -17,27 +17,27 @@ Juego tipo Asteroids en Flutter (Android vertical, sin imágenes ni sonidos: lí
 ## Comandos (verificados en esta máquina)
 ```bash
 flutter analyze   # sin errores = requisito para cerrar fase (corre en ~15s)
-flutter test      # OJO: falla con "Test directory test not found" hasta que exista test/
+flutter test      # pruebas de lógica (test/game_logic_test.dart, existe desde la fase 3)
 flutter run
 ```
-- No hay `test/` todavía: crear `test/game_logic_test.dart` junto con la fase que lo necesite; recién ahí `flutter test` pasa.
+- Cada fase agrega sus casos a `test/game_logic_test.dart`; el CI los corre automáticamente porque `test/` ya existe.
 - `analysis_options.yaml` ya excluye `build/**`, `android/**`, `ios/**` del analizador.
-- Orden de verificación al cerrar fase: `flutter analyze` → `flutter test` (cuando haya pruebas) → correr la app.
+- Orden de verificación al cerrar fase: `flutter analyze` → `flutter test` → correr la app.
 
 ## Quirk importante del toolchain
 - Flutter instalado: **3.50.1 stable / Dart 3.14.0** (pubspec: `sdk: ^3.14.0`).
 - **`package:flutter/material.dart` está deprecado en esta versión.** Importar `package:material_ui/material_ui.dart` (ya en `pubspec.yaml`). No "arreglar" los imports volviendo a `flutter/material.dart`.
 - No modificar `pubspec.lock` a mano; usar pub.
 
-## Estructura (fase 2 implementada; el resto llega en sus fases)
+## Estructura (fases 2 y 3 implementadas; el resto llega en sus fases)
 ```
 lib/main.dart                 # App, orientación vertical y tema oscuro
-lib/game/game_screen.dart     # pantalla, HUD y estado (Ticker llega en fase 3)
-lib/game/game_logic.dart      # constantes ajustables, sin widgets
+lib/game/game_screen.dart     # pantalla, HUD, estado y bucle Ticker (fase 3)
+lib/game/game_logic.dart      # constantes + lógica de movimiento, sin widgets
 lib/game/game_painter.dart    # CustomPainter
 lib/game/models.dart          # Ship (Bullet y Asteroid en sus fases)
-lib/widgets/controls.dart      # cruz de dirección + disparo (callbacks sin conectar)
-test/game_logic_test.dart     # aún no existe: nace en fase 3
+lib/widgets/controls.dart     # cruz de dirección + disparo (dirección conectada; disparo pendiente)
+test/game_logic_test.dart     # pruebas de la lógica (nave, movimiento, bordes)
 ```
 
 ## Git / CI (PLAN.md)
@@ -50,11 +50,12 @@ test/game_logic_test.dart     # aún no existe: nace en fase 3
 ## Estado de fases
 - [x] 1. CI (GitHub Actions)
 - [x] 2. Base (estructura, pantalla negra, nave, controles)
-- [ ] 3. Movimiento
+- [x] 3. Movimiento (bucle Ticker, mover/girar la nave, diagonales, bordes)
 - [ ] 4. Disparo
 - [ ] 5. Asteroides
 - [ ] 6. Partida (vidas, puntaje, oleadas, Game Over, reinicio)
 
 ## Otros
+- Vibraciones (`HapticFeedback`): los botones ya vibran al presionarse (`lightImpact`) desde la fase 2. Las vibraciones de muerte y eventos especiales (p. ej. destruir un asteroide) se agregan en las fases 5/6, no antes.
 - `PLAN.md` puede tener cambios sin commitear: revisar `git status`/`git diff` antes de editar y no descartarlos.
 - `README.md` resume el proyecto y el estado de fases; el detalle de arquitectura está en `docs/arquitectura.md` y `PLAN.md` manda si difieren.

@@ -13,7 +13,7 @@ Sin imágenes ni sonidos: solo líneas blancas sobre fondo negro, dibujadas con
 
 - [x] 1. CI (GitHub Actions)
 - [x] 2. Base (estructura, pantalla negra, nave, controles)
-- [ ] 3. Movimiento
+- [x] 3. Movimiento (bucle Ticker, mover/girar la nave, diagonales, bordes)
 - [ ] 4. Disparo
 - [ ] 5. Asteroides
 - [ ] 6. Partida (vidas, puntaje, oleadas, Game Over, reinicio)
@@ -38,7 +38,7 @@ juego están en [`PLAN.md`](PLAN.md).
 ```bash
 flutter run       # correr la app
 flutter analyze   # análisis estático (requisito para cerrar fase)
-flutter test      # pruebas (disponible desde la fase 3)
+flutter test      # pruebas de lógica (desde la fase 3)
 ```
 
 ## Git / CI
