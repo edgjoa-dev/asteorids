@@ -761,4 +761,259 @@ void main() {
       expect(isShipVisibleDuringInvulnerability(1.85), isTrue);
     });
   });
+
+  group('buildFanBullets', () {
+    test('crea cuatro balas simétricas alrededor de la punta de la nave', () {
+      final ship = Ship()
+        ..position = const Offset(50, 100)
+        ..angle = 0;
+
+      final bullets = buildFanBullets(ship: ship, activeBullets: 0);
+      final offsets = [
+        -1.5,
+        -0.5,
+        0.5,
+        1.5,
+      ].map((offset) => offset * kFanShotSpacing).toList();
+
+      expect(bullets, hasLength(kFanShotCount));
+      for (var index = 0; index < bullets.length; index++) {
+        expect(bullets[index].angle, closeTo(offsets[index], 1e-9));
+        expect(bullets[index].position.dx, closeTo(50, 1e-9));
+        expect(bullets[index].position.dy, closeTo(100 - kShipSize, 1e-9));
+      }
+    });
+
+    test('las balas salen giradas con la nave', () {
+      final ship = Ship()
+        ..position = const Offset(50, 100)
+        ..angle = math.pi / 2;
+
+      final bullets = buildFanBullets(ship: ship, activeBullets: 0);
+
+      expect(
+        bullets.first.angle,
+        closeTo(math.pi / 2 - 1.5 * kFanShotSpacing, 1e-9),
+      );
+      expect(
+        bullets.last.angle,
+        closeTo(math.pi / 2 + 1.5 * kFanShotSpacing, 1e-9),
+      );
+      expect(bullets.first.position.dx, closeTo(50 + kShipSize, 1e-9));
+      expect(bullets.first.position.dy, closeTo(100, 1e-9));
+    });
+
+    test('no dispara si no caben las cuatro balas del toque', () {
+      final ship = Ship();
+
+      expect(
+        buildFanBullets(ship: ship, activeBullets: kFanShotMaxBullets - 3),
+        isEmpty,
+      );
+      expect(
+        buildFanBullets(ship: ship, activeBullets: kFanShotMaxBullets - 4),
+        hasLength(kFanShotCount),
+      );
+    });
+  });
+
+  group('powerUpFromRolls', () {
+    test('suelta inmunidad o abanico según la ruleta de tipo', () {
+      expect(
+        powerUpFromRolls(
+          chanceRoll: 0.1,
+          typeRoll: 0.3,
+          secondsSinceLastDrop: kPowerUpMinDropIntervalSeconds,
+          powerUpOnField: false,
+        ),
+        PowerUpType.invulnerability,
+      );
+      expect(
+        powerUpFromRolls(
+          chanceRoll: 0.1,
+          typeRoll: kPowerUpTypeFanShotThreshold,
+          secondsSinceLastDrop: kPowerUpMinDropIntervalSeconds,
+          powerUpOnField: false,
+        ),
+        PowerUpType.fanShot,
+      );
+    });
+
+    test('no suelta cuando la ruleta de probabilidad no toca', () {
+      expect(
+        powerUpFromRolls(
+          chanceRoll: kPowerUpDropChance,
+          typeRoll: 0,
+          secondsSinceLastDrop: 60,
+          powerUpOnField: false,
+        ),
+        isNull,
+      );
+    });
+
+    test('no suelta si ya hay un powerup en el área', () {
+      expect(
+        powerUpFromRolls(
+          chanceRoll: 0,
+          typeRoll: 0,
+          secondsSinceLastDrop: 60,
+          powerUpOnField: true,
+        ),
+        isNull,
+      );
+    });
+
+    test('no suelta antes de la espera mínima entre sueltes', () {
+      expect(
+        powerUpFromRolls(
+          chanceRoll: 0,
+          typeRoll: 0,
+          secondsSinceLastDrop: kPowerUpMinDropIntervalSeconds - 0.1,
+          powerUpOnField: false,
+        ),
+        isNull,
+      );
+      expect(
+        powerUpFromRolls(
+          chanceRoll: 0,
+          typeRoll: 0,
+          secondsSinceLastDrop: kPowerUpMinDropIntervalSeconds,
+          powerUpOnField: false,
+        ),
+        isNotNull,
+      );
+    });
+  });
+
+  group('createPowerUp', () {
+    test('nace con la vida completa y una deriva dentro de la vuelta', () {
+      for (var seed = 0; seed < 20; seed++) {
+        final powerUp = createPowerUp(
+          position: const Offset(10, 20),
+          type: PowerUpType.fanShot,
+          random: math.Random(seed),
+        );
+
+        expect(powerUp.position, const Offset(10, 20));
+        expect(powerUp.type, PowerUpType.fanShot);
+        expect(powerUp.remainingSeconds, kPowerUpLifetimeSeconds);
+        expect(powerUp.angle, greaterThanOrEqualTo(0));
+        expect(powerUp.angle, lessThan(2 * math.pi));
+      }
+    });
+  });
+
+  group('updatePowerUps', () {
+    const playArea = Size(200, 300);
+
+    PowerUp powerUpAt(
+      Offset position, {
+      double angle = 0,
+      double remainingSeconds = kPowerUpLifetimeSeconds,
+    }) => PowerUp(
+      position: position,
+      angle: angle,
+      type: PowerUpType.invulnerability,
+      remainingSeconds: remainingSeconds,
+    );
+
+    test('deriva en la dirección de su ángulo y descuenta su vida', () {
+      final powerUp = powerUpAt(const Offset(100, 150), angle: math.pi / 2);
+
+      updatePowerUps(
+        powerUps: [powerUp],
+        deltaSeconds: 0.5,
+        playArea: playArea,
+      );
+
+      expect(powerUp.position.dx, closeTo(100 + kPowerUpSpeed * 0.5, 1e-9));
+      expect(powerUp.position.dy, closeTo(150, 1e-9));
+      expect(
+        powerUp.remainingSeconds,
+        closeTo(kPowerUpLifetimeSeconds - 0.5, 1e-9),
+      );
+    });
+
+    test('envuelve por los bordes como los asteroides', () {
+      final powerUps = [
+        powerUpAt(const Offset(100, -10), angle: 0),
+        powerUpAt(const Offset(210, 150), angle: math.pi / 2),
+      ];
+
+      updatePowerUps(powerUps: powerUps, deltaSeconds: 1, playArea: playArea);
+
+      // El anillo tiene radio 12, así que se envuelve en [-12, 212] y
+      // [-12, 312].
+      expect(powerUps[0].position.dy, closeTo(274, 1e-9));
+      expect(powerUps[0].position.dx, closeTo(100, 1e-9));
+      expect(powerUps[1].position.dx, closeTo(26, 1e-9));
+      expect(powerUps[1].position.dy, closeTo(150, 1e-9));
+    });
+
+    test('elimina el powerup que agota su tiempo de vida', () {
+      final powerUps = [
+        powerUpAt(const Offset(10, 10), remainingSeconds: 0.5),
+        powerUpAt(const Offset(50, 50), remainingSeconds: 5),
+      ];
+
+      updatePowerUps(powerUps: powerUps, deltaSeconds: 1, playArea: playArea);
+
+      expect(powerUps, hasLength(1));
+      expect(powerUps.single.remainingSeconds, closeTo(4, 1e-9));
+    });
+  });
+
+  group('findShipPowerUpCollision', () {
+    PowerUp powerUpAt(Offset position) => PowerUp(
+      position: position,
+      angle: 0,
+      type: PowerUpType.invulnerability,
+      remainingSeconds: kPowerUpLifetimeSeconds,
+    );
+
+    test('detecta el poder justo en la distancia de recogida', () {
+      final ship = Ship()..position = const Offset(100, 100);
+      final powerUp = powerUpAt(
+        const Offset(100 + kPowerUpCollisionRadius, 100),
+      );
+
+      expect(
+        findShipPowerUpCollision(ship: ship, powerUps: [powerUp]),
+        powerUp,
+      );
+    });
+
+    test('no detecta el poder fuera de distancia', () {
+      final ship = Ship()..position = const Offset(100, 100);
+      final powerUp = powerUpAt(
+        const Offset(100 + kPowerUpCollisionRadius + 1, 100),
+      );
+
+      expect(findShipPowerUpCollision(ship: ship, powerUps: [powerUp]), isNull);
+    });
+
+    test('devuelve el primero que toca la nave', () {
+      final ship = Ship()..position = const Offset(100, 100);
+      final far = powerUpAt(const Offset(300, 300));
+      final near = powerUpAt(const Offset(120, 100));
+
+      expect(findShipPowerUpCollision(ship: ship, powerUps: [far, near]), near);
+    });
+  });
+
+  group('isPowerUpVisibleDuringBlink', () {
+    test('siempre visible con más tiempo que el umbral', () {
+      expect(isPowerUpVisibleDuringBlink(kPowerUpLifetimeSeconds), isTrue);
+      expect(
+        isPowerUpVisibleDuringBlink(kPowerUpBlinkThresholdSeconds + 0.1),
+        isTrue,
+      );
+    });
+
+    test('alterna al acercarse a la caducía', () {
+      // floor(1.83 * 6) = 10 (par) y floor(1.95 * 6) = 11 (impar).
+      expect(isPowerUpVisibleDuringBlink(1.83), isTrue);
+      expect(isPowerUpVisibleDuringBlink(1.95), isFalse);
+    });
+  });
 }

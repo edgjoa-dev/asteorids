@@ -2,8 +2,8 @@ import 'dart:ui' show Offset;
 
 /// Entidades del juego.
 ///
-/// La nave existe desde la fase 2, `Bullet` desde la fase 4 y `Asteroid`
-/// desde la fase 5.
+/// La nave existe desde la fase 2, `Bullet` desde la fase 4, `Asteroid`
+/// desde la fase 5 y `PowerUp` desde la fase 8.
 class Ship {
   /// Posición en píxeles dentro del área de juego.
   ///
@@ -53,4 +53,39 @@ class Asteroid {
   ///
   /// Se generan una sola vez para que la silueta no parpadee entre cuadros.
   final List<Offset> vertices;
+}
+
+/// Efecto que otorga un powerup al recogerlo (fase 8).
+enum PowerUpType {
+  /// Cinco segundos sin recibir daño.
+  invulnerability,
+
+  /// Cinco segundos de disparo en abanico de cuatro balas.
+  fanShot,
+}
+
+/// Powerup que flota con inercia en el área de juego hasta ser recogido.
+///
+/// Nace en el punto de un asteroide destruido, viaja en línea recta y se
+/// envuelve por los bordes como los asteroides. Desaparece al agotar su
+/// `remainingSeconds`.
+class PowerUp {
+  PowerUp({
+    required this.position,
+    required this.angle,
+    required this.type,
+    required this.remainingSeconds,
+  });
+
+  /// Posición en píxeles dentro del área de juego.
+  Offset position;
+
+  /// Ángulo de deriva en radianes respecto a la vertical; `0` apunta arriba.
+  final double angle;
+
+  /// Efecto que otorga al recogerlo.
+  final PowerUpType type;
+
+  /// Segundos que quedan antes de desaparecer.
+  double remainingSeconds;
 }

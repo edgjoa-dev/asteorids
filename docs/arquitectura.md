@@ -14,8 +14,9 @@ lib/
   game/
     game_screen.dart        # Pantalla: layout de 3 zonas, estado y partida
     game_logic.dart         # Constantes ajustables y lógica (sin widgets)
-    game_painter.dart       # CustomPainter: nave / flama / balas / asteroides / estallido
-    models.dart             # Entidades: Ship, Bullet y Asteroid
+    game_painter.dart       # CustomPainter: nave / flama / balas / asteroides
+                            # / estallido / powerups
+    models.dart             # Entidades: Ship, Bullet, Asteroid y PowerUp
     ship_skin.dart          # Skins de la nave: enum, etiquetas y siluetas
   widgets/
     controls.dart           # Cruz de dirección + botón de disparo (multitáctil)
@@ -33,9 +34,10 @@ main.dart
   └─ GameScreen (StatefulWidget)
        ├─ HUD (arriba)          → puntaje, selector de skin y vidas
        ├─ CustomPaint (centro)  → GamePainter(ship, bullets, asteroids,
-       │                          shipSkin, showShip, showFlame, flamePhase,
-       │                          explosionPosition/Progress)
+       │                          powerUps, shipSkin, showShip, showFlame,
+       │                          flamePhase, explosionPosition/Progress)
        │                          + overlay de Game Over
+       │                          + indicadores de poderes activos
        └─ Controls (abajo)      → callbacks onDirectionDown/Up y onFire
 ```
 
@@ -197,6 +199,53 @@ main.dart
   etiquetas únicas y siluetas dentro del cuadro de `kShipSize`).
 - **Selector en pruebas:** `test/skin_picker_test.dart` abre el panel y verifica
   que muestra las cinco etiquetas y que devuelve la skin tocada.
+
+## Powerups (fase 8)
+
+- **Entidad:** `PowerUp` (`models.dart`) guarda una `position` mutable, el
+  `angle` fijo de deriva, su `PowerUpType` (`invulnerability` o `fanShot`) y un
+  `remainingSeconds` mutable con el tiempo que le queda. Como las demás
+  entidades, no lleva lógica de juego dentro.
+- **Suelte:** tras resolver los impactos, si un asteroide se destruyó,
+  `_maybeDropPowerUp` llama a `powerUpFromRolls` con dos ruletas de `Random` y
+  el tiempo transcurrido desde el último suelte. Esa función devuelve `null` si
+  ya hay un powerup en el área (como máximo uno a la vez), si faltan los
+  `kPowerUpMinDropIntervalSeconds` (8 s) o si la ruleta no tocó el
+  `kPowerUpDropChance` (15 %). Al soltar uno se reinicia el contador.
+- **Flotación (`updatePowerUps`):** avanza con `kPowerUpSpeed * deltaSeconds`
+  en su ángulo, se envuelve con `wrapCoordinate` usando el radio del anillo y
+  descuenta `kPowerUpLifetimeSeconds` (10 s); al llegar a cero se elimina.
+- **Recogida:** `findShipPowerUpCollision` compara la distancia entre centros
+  con `kPowerUpCollisionRadius` (radio de la nave + radio del anillo). Se
+  evalúa **antes** que el choque con asteroides, así un escudo tomado en el
+  mismo cuadro salva la nave. Solo aplica mientras la nave está activa (ni
+  destruida ni en Game Over) y vibra con `lightImpact`.
+- **Efectos (`_applyPowerUp`):** cada poder renueva su temporizador a
+  `kPowerUpDurationSeconds` (5 s) con `math.max`, así recogerlo de nuevo lo
+  renueva y nunca se acumula. La inmunidad reutiliza `_invulnerabilityRemaining`
+  (con su parpadeo); el abanico usa `_fanShotRemaining`, que solo descuenta
+  mientras la nave está viva.
+- **Disparo en abanico:** mientras `_fanShotRemaining > 0`, `_handleFire`
+  llama a `buildFanBullets`, que devuelve 4 balas desde la punta con ángulos
+  `nave ± 22.5°` y `nave ± 7.5°` (`kFanShotSpacing` = 15°). El tope sube de
+  `kMaxBullets` (5) a `kFanShotMaxBullets` (16) durante el efecto: si no caben
+  las cuatro del toque, no dispara nada. Al expirar, las balas ya lanzadas
+  siguen su vuelo con las reglas habituales.
+- **Dibujo:** `GamePainter` dibuja un anillo con el símbolo del poder (escudo
+  o abanico, con los mismos ángulos que las balas que otorga) detrás de las
+  balas, y lo parpadea en los últimos `kPowerUpBlinkThresholdSeconds` (2 s)
+  con `isPowerUpVisibleDuringBlink`.
+- **Indicadores:** `_buildActivePowerUps` muestra en la esquina superior del
+  área de juego el icono y los segundos restantes (redondeados hacia arriba)
+  de cada efecto activo. Va en el `Stack` sobre el `CustomPaint`, así no
+  altera el layout ni el tamaño del área de juego.
+- **Ciclo de partida:** Game Over limpia `_powerUps` y `_fanShotRemaining`;
+  `_restartGame` hace lo mismo y reinicia el contador de suelte. Los powerups
+  sobreviven al cambio de oleada y se congelan con la pausa del selector de
+  skins como todo lo demás.
+- **Pruebas:** sorteos (probabilidad, espera, cupo y tipo), creación, deriva
+  con envoltura, caducidad, recogida por distancia, parpadeo y la geometría y
+  el cupo del abanico.
 
 ## Convención de fases
 

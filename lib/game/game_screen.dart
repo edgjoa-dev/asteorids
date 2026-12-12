@@ -55,8 +55,16 @@ class _GameScreenState extends State<GameScreen>
   double _flamePhase = 0;
   bool _isChoosingSkin = false;
 
-  // Tiempo restante de invulnerabilidad tras reaparecer.
+  // Tiempo restante de invulnerabilidad tras reaparecer o por un escudo.
   double _invulnerabilityRemaining = 0;
+
+  // Powerups en el área y efectos activos (fase 8).
+  final List<PowerUp> _powerUps = [];
+  double _fanShotRemaining = 0;
+
+  // Tiempo desde el último powerup suelto; arranca en la espera mínima para
+  // que el primer asteroide destruido pueda soltar uno.
+  double _secondsSinceLastPowerUpDrop = kPowerUpMinDropIntervalSeconds;
 
   // Destrucción de la nave: mientras dura no se dibuja ni se controla.
   double _destructionRemaining = 0;
@@ -101,7 +109,9 @@ class _GameScreenState extends State<GameScreen>
     if (_heldDirections.isEmpty &&
         _bullets.isEmpty &&
         _asteroids.isEmpty &&
+        _powerUps.isEmpty &&
         _invulnerabilityRemaining <= 0 &&
+        _fanShotRemaining <= 0 &&
         _destructionRemaining <= 0) {
       return;
     }
@@ -112,6 +122,7 @@ class _GameScreenState extends State<GameScreen>
 
     var destroyedAsteroids = <Asteroid>[];
     var lostLife = false;
+    var pickedUpPowerUp = false;
 
     setState(() {
       updateBullets(
@@ -131,6 +142,17 @@ class _GameScreenState extends State<GameScreen>
       );
       _score += scoreForAsteroids(destroyedAsteroids);
 
+      // Un asteroide destruido puede soltar un powerup (fase 8).
+      if (destroyedAsteroids.isNotEmpty) {
+        _maybeDropPowerUp(destroyedAsteroids.first.position);
+      }
+      updatePowerUps(
+        powerUps: _powerUps,
+        deltaSeconds: cappedDelta,
+        playArea: _playAreaSize,
+      );
+      _secondsSinceLastPowerUpDrop += cappedDelta;
+
       if (_destructionRemaining > 0) {
         _updateDestruction(cappedDelta);
       } else {
@@ -138,7 +160,7 @@ class _GameScreenState extends State<GameScreen>
         if (movementVector(_heldDirections) != Offset.zero) {
           _flamePhase += cappedDelta * kFlameFlickerRate;
         }
-        _updateActiveShip(cappedDelta);
+        if (_updateActiveShip(cappedDelta)) pickedUpPowerUp = true;
         if (_destructionRemaining > 0) lostLife = true;
       }
 
@@ -154,15 +176,58 @@ class _GameScreenState extends State<GameScreen>
     if (destroyedAsteroids.isNotEmpty) {
       HapticFeedback.mediumImpact();
     }
+    if (pickedUpPowerUp) {
+      HapticFeedback.lightImpact();
+    }
   }
 
-  /// Avanza la nave viva y comprueba el choque con asteroides.
-  void _updateActiveShip(double deltaSeconds) {
+  /// Sortea el suelte de un powerup en el punto de un asteroide destruido.
+  ///
+  /// La probabilidad, la espera mínima y el cupo de uno por vez viven en
+  /// `powerUpFromRolls` (fase 8).
+  void _maybeDropPowerUp(Offset position) {
+    final type = powerUpFromRolls(
+      chanceRoll: _random.nextDouble(),
+      typeRoll: _random.nextDouble(),
+      secondsSinceLastDrop: _secondsSinceLastPowerUpDrop,
+      powerUpOnField: _powerUps.isNotEmpty,
+    );
+    if (type == null) return;
+    _powerUps.add(
+      createPowerUp(position: position, type: type, random: _random),
+    );
+    _secondsSinceLastPowerUpDrop = 0;
+  }
+
+  /// Aplica el poder recogido, renovando su duración si ya estaba activo.
+  void _applyPowerUp(PowerUpType type) {
+    switch (type) {
+      case PowerUpType.invulnerability:
+        _invulnerabilityRemaining = math.max(
+          _invulnerabilityRemaining,
+          kPowerUpDurationSeconds,
+        );
+      case PowerUpType.fanShot:
+        _fanShotRemaining = math.max(
+          _fanShotRemaining,
+          kPowerUpDurationSeconds,
+        );
+    }
+  }
+
+  /// Avanza la nave viva, recoge powerups y comprueba el choque con asteroides.
+  ///
+  /// Devuelve `true` si en este cuadro se recogió un poder, para que el tick
+  /// dispare su haptic fuera de `setState`.
+  bool _updateActiveShip(double deltaSeconds) {
     if (_invulnerabilityRemaining > 0) {
       _invulnerabilityRemaining = math.max(
         0.0,
         _invulnerabilityRemaining - deltaSeconds,
       );
+    }
+    if (_fanShotRemaining > 0) {
+      _fanShotRemaining = math.max(0.0, _fanShotRemaining - deltaSeconds);
     }
 
     updateShip(
@@ -172,7 +237,17 @@ class _GameScreenState extends State<GameScreen>
       playArea: _playAreaSize,
     );
 
-    if (_invulnerabilityRemaining > 0) return;
+    // La recogida se evalúa antes que los choques: un escudo tomado en este
+    // mismo cuadro salva la nave.
+    var pickedUpPowerUp = false;
+    final powerUp = findShipPowerUpCollision(ship: _ship, powerUps: _powerUps);
+    if (powerUp != null) {
+      _powerUps.remove(powerUp);
+      _applyPowerUp(powerUp.type);
+      pickedUpPowerUp = true;
+    }
+
+    if (_invulnerabilityRemaining > 0) return pickedUpPowerUp;
 
     final collision = findShipAsteroidCollision(
       ship: _ship,
@@ -181,6 +256,7 @@ class _GameScreenState extends State<GameScreen>
     if (collision != null) {
       _destroyShip();
     }
+    return pickedUpPowerUp;
   }
 
   /// Descuenta una vida y arranca la destrucción de la nave.
@@ -199,6 +275,8 @@ class _GameScreenState extends State<GameScreen>
     if (_lives <= 0) {
       _isGameOver = true;
       _bullets.clear();
+      _powerUps.clear();
+      _fanShotRemaining = 0;
       return;
     }
 
@@ -233,12 +311,22 @@ class _GameScreenState extends State<GameScreen>
     _heldDirections.remove(direction);
   }
 
-  /// Dispara una bala por toque si queda espacio (máximo `kMaxBullets`).
+  /// Dispara una bala por toque, o las cuatro del abanico si está activo.
+  ///
+  /// Mientras dura el disparo en abanico el tope sube a `kFanShotMaxBullets`
+  /// y el disparo se ignora si no caben las cuatro balas del toque (fase 8).
   void _handleFire() {
     if (_playAreaSize == Size.zero || _isShipInactive) return;
-    final bullet = fireBullet(ship: _ship, activeBullets: _bullets.length);
-    if (bullet == null) return;
-    setState(() => _bullets.add(bullet));
+
+    final List<Bullet> newBullets;
+    if (_fanShotRemaining > 0) {
+      newBullets = buildFanBullets(ship: _ship, activeBullets: _bullets.length);
+    } else {
+      final bullet = fireBullet(ship: _ship, activeBullets: _bullets.length);
+      newBullets = bullet == null ? const [] : [bullet];
+    }
+    if (newBullets.isEmpty) return;
+    setState(() => _bullets.addAll(newBullets));
   }
 
   /// Abre el selector de skins y pausa la partida mientras está visible.
@@ -273,6 +361,9 @@ class _GameScreenState extends State<GameScreen>
       _invulnerabilityRemaining = 0;
       _destructionRemaining = 0;
       _explosionPosition = Offset.zero;
+      _powerUps.clear();
+      _fanShotRemaining = 0;
+      _secondsSinceLastPowerUpDrop = kPowerUpMinDropIntervalSeconds;
       _heldDirections.clear();
       _bullets.clear();
       _asteroids.clear();
@@ -330,6 +421,7 @@ class _GameScreenState extends State<GameScreen>
                                 ship: _ship,
                                 bullets: _bullets,
                                 asteroids: _asteroids,
+                                powerUps: _powerUps,
                                 shipSkin: _shipSkin,
                                 showShip: _isShipVisible,
                                 showFlame:
@@ -350,6 +442,13 @@ class _GameScreenState extends State<GameScreen>
                             ),
                           ),
                         ),
+                        if (_fanShotRemaining > 0 ||
+                            _invulnerabilityRemaining > 0)
+                          Positioned(
+                            top: 8,
+                            left: 12,
+                            child: _buildActivePowerUps(),
+                          ),
                         if (_isGameOver)
                           Positioned.fill(child: _buildGameOverOverlay()),
                       ],
@@ -399,6 +498,38 @@ class _GameScreenState extends State<GameScreen>
           Text('Vidas: $_lives', style: style),
         ],
       ),
+    );
+  }
+
+  /// Indicador de los poderes activos, fijo en la esquina del área de juego.
+  ///
+  /// Muestra el icono y los segundos restantes (redondeados hacia arriba) de
+  /// cada efecto; se dibuja sobre el painter sin alterar el layout.
+  Widget _buildActivePowerUps() {
+    const style = TextStyle(
+      color: kGameForegroundColor,
+      fontSize: 16,
+      fontWeight: FontWeight.w600,
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (_fanShotRemaining > 0) ...[
+          const Icon(Icons.call_split, color: kGameForegroundColor, size: 20),
+          const SizedBox(width: 4),
+          Text('${_fanShotRemaining.ceil()} s', style: style),
+          const SizedBox(width: 12),
+        ],
+        if (_invulnerabilityRemaining > 0) ...[
+          const Icon(
+            Icons.shield_outlined,
+            color: kGameForegroundColor,
+            size: 20,
+          ),
+          const SizedBox(width: 4),
+          Text('${_invulnerabilityRemaining.ceil()} s', style: style),
+        ],
+      ],
     );
   }
 
