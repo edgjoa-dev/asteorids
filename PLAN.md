@@ -25,7 +25,7 @@ Un juego tipo Asteroids, lo más simple posible: una nave, asteroides y disparos
 - rama de integración: develop
 - rama de producción: main
 - flujo: cada funcionalidad se creara su propia rama con el formato "future/NombreFuncionalidaNueva" y se requiere hacer pull request para integrarla a la rama "develop". Si todo es correcto la rama se integra y se borrará automaticamente para mantener limpio el repo de github. Cabe señalar que el repo ya está configurado para no hacer merge directo a main, por lo que se requiere un pullrequest forsozo.
-- 
+-
 
 ## Pantalla
 - Arriba: puntaje y vidas.
@@ -59,7 +59,7 @@ lib/
   widgets/
     controls.dart        # Botones de dirección y disparo
 test/
-  game_logic_test.dart
+  game_logic_test.dart  
 ```
 
 ## Reglas de código
@@ -78,6 +78,7 @@ test/
 - [x] **5. Asteroides:** aparición, movimiento, colisiones con balas y división.
 - [x] **6. Partida:** vidas, puntaje, oleadas, Game Over y reinicio.
 - [x] **7. Skins:** 5 skins/formas elegibles desde el HUD y flama de aceleración detrás de la nave al moverse.
+- [x] **8. Powerups:** Cada cierto tiempo aleatoriamente al dispararle a un asteroide este dará 5 segundos inmunidad y otro powerup es que al reventar un asteroide saldará otro poder el cual consiste en dar disparo en abanico de 4 balas durante 5s.
 
 ## Comandos
 ```

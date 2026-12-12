@@ -73,6 +73,25 @@ const double kExplosionStrokeWidth = 2.5;
 // Bucle del juego.
 const double kMaxFrameDeltaSeconds = 0.05; // evita saltos tras una pausa
 
+// Powerups (fase 8).
+const double kPowerUpDropChance = 0.15; // probabilidad al destruir un asteroide
+const double kPowerUpMinDropIntervalSeconds = 8; // espera entre sueltes
+const double kPowerUpTypeFanShotThreshold = 0.5; // ruleta: abanico si se supera
+const double kPowerUpDurationSeconds = 5; // duración de ambos efectos
+const double kPowerUpLifetimeSeconds = 10; // vida del powerup en el área
+const double kPowerUpSpeed = 40; // píxeles por segundo de deriva
+const double kPowerUpRadius = 12; // radio del anillo dibujado
+const double kPowerUpCollisionRadius =
+    kShipCollisionRadius + kPowerUpRadius; // distancia de recogida
+const double kPowerUpStrokeWidth = 2.5;
+const double kPowerUpBlinkThresholdSeconds = 2;
+const double kPowerUpBlinkRate = 6; // alternancias por segundo
+
+// Disparo en abanico (fase 8).
+const int kFanShotCount = 4;
+const double kFanShotSpacing = math.pi / 12; // 15° entre balas del abanico
+const int kFanShotMaxBullets = 16; // tope mientras dura el abanico
+
 /// Direcciones de la cruz de control.
 ///
 /// Vive en la lógica (no en la UI) para poder probar el movimiento sin
@@ -200,6 +219,24 @@ Bullet? fireBullet({required Ship ship, required int activeBullets}) {
   );
 }
 
+/// Crea las cuatro balas del disparo en abanico si hay espacio para todas.
+///
+/// Las balas salen de la misma punta de la nave con un ángulo repartido a
+/// cada lado de su dirección (`nave ± 22.5°` y `nave ± 7.5°`). Devuelve una
+/// lista vacía cuando no caben las [kFanShotCount] balas: mientras dura el
+/// abanico el tope pasa a [kFanShotMaxBullets] (fase 8).
+List<Bullet> buildFanBullets({required Ship ship, required int activeBullets}) {
+  if (activeBullets + kFanShotCount > kFanShotMaxBullets) return const [];
+  final origin = ship.position + forwardVector(ship.angle) * kShipSize;
+  return [
+    for (var index = 0; index < kFanShotCount; index++)
+      Bullet(
+        position: origin,
+        angle: ship.angle + (index - (kFanShotCount - 1) / 2) * kFanShotSpacing,
+      ),
+  ];
+}
+
 /// Avanza las balas y elimina las que ya salieron del área de juego.
 ///
 /// A diferencia de la nave, las balas no se envuelven: desaparecen al salir
@@ -220,6 +257,90 @@ void updateBullets({
         bullet.position.dy < 0 ||
         bullet.position.dy > playArea.height,
   );
+}
+
+/// Sortea si un asteroide destruido suelta un powerup y de qué tipo.
+///
+/// Las ruletas se pasan como valores para poder probar la lógica sin depender
+/// de un `Random` concreto. Devuelve `null` si ya hay un powerup en el área
+/// (como máximo uno por vez), si aún no pasó la espera mínima entre sueltes o
+/// si la ruleta de probabilidad no tocó (fase 8).
+PowerUpType? powerUpFromRolls({
+  required double chanceRoll,
+  required double typeRoll,
+  required double secondsSinceLastDrop,
+  required bool powerUpOnField,
+}) {
+  if (powerUpOnField) return null;
+  if (secondsSinceLastDrop < kPowerUpMinDropIntervalSeconds) return null;
+  if (chanceRoll >= kPowerUpDropChance) return null;
+  return typeRoll < kPowerUpTypeFanShotThreshold
+      ? PowerUpType.invulnerability
+      : PowerUpType.fanShot;
+}
+
+/// Crea un powerup que flota en [position] con deriva en dirección aleatoria.
+PowerUp createPowerUp({
+  required Offset position,
+  required PowerUpType type,
+  required math.Random random,
+}) {
+  return PowerUp(
+    position: position,
+    angle: random.nextDouble() * 2 * math.pi,
+    type: type,
+    remainingSeconds: kPowerUpLifetimeSeconds,
+  );
+}
+
+/// Avanza los powerups con inercia, los envuelve en los bordes y elimina los
+/// que agotan su tiempo de vida.
+///
+/// Usa la misma envoltura que los asteroides, así el poder sale completo antes
+/// de reaparecer por el lado opuesto (fase 8).
+void updatePowerUps({
+  required List<PowerUp> powerUps,
+  required double deltaSeconds,
+  required Size playArea,
+}) {
+  for (final powerUp in powerUps) {
+    final direction = forwardVector(powerUp.angle);
+    final step = kPowerUpSpeed * deltaSeconds;
+    final next = powerUp.position + direction * step;
+    powerUp.position = Offset(
+      wrapCoordinate(next.dx, -kPowerUpRadius, playArea.width + kPowerUpRadius),
+      wrapCoordinate(
+        next.dy,
+        -kPowerUpRadius,
+        playArea.height + kPowerUpRadius,
+      ),
+    );
+    powerUp.remainingSeconds -= deltaSeconds;
+  }
+  powerUps.removeWhere((powerUp) => powerUp.remainingSeconds <= 0);
+}
+
+/// Devuelve el primer powerup que toca la nave, o `null` si no hay.
+///
+/// La distancia combinada es [kPowerUpCollisionRadius] (radio de la nave más
+/// radio del anillo), igual que en las demás colisiones por círculos.
+PowerUp? findShipPowerUpCollision({
+  required Ship ship,
+  required Iterable<PowerUp> powerUps,
+}) {
+  for (final powerUp in powerUps) {
+    final distance = (ship.position - powerUp.position).distance;
+    if (distance <= kPowerUpCollisionRadius) return powerUp;
+  }
+  return null;
+}
+
+/// Indica si un powerup debe dibujarse según el tiempo que le queda.
+///
+/// Parpadea al acercarse a su caducía para avisar que va a desaparecer.
+bool isPowerUpVisibleDuringBlink(double remainingSeconds) {
+  if (remainingSeconds > kPowerUpBlinkThresholdSeconds) return true;
+  return (remainingSeconds * kPowerUpBlinkRate).floor().isEven;
 }
 
 /// Radio, velocidad y siguiente tamaño de cada tipo de asteroide.

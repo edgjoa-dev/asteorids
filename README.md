@@ -12,6 +12,8 @@ Sin imágenes ni sonidos: solo líneas blancas sobre fondo negro, dibujadas con
   de la nave con reaparición invulnerable, Game Over y reinicio.
 - 5 skins de nave elegibles desde el HUD, con flama de aceleración al moverse
   (solo visual; no cambia las colisiones).
+- Powerups que sueltan los asteroides: inmunidad de 5 s y disparo en abanico de
+  4 balas durante 5 s. Flotan con inercia y hay que recogerlos.
 
 ## Estado de fases
 
@@ -22,6 +24,7 @@ Sin imágenes ni sonidos: solo líneas blancas sobre fondo negro, dibujadas con
 - [x] 5. Asteroides
 - [x] 6. Partida (vidas, puntaje, oleadas, Game Over, reinicio)
 - [x] 7. Skins (5 formas elegibles) y flama de aceleración
+- [x] 8. Powerups (inmunidad y disparo en abanico, 5 s cada uno)
 
 ## Estructura
 
@@ -29,8 +32,9 @@ Sin imágenes ni sonidos: solo líneas blancas sobre fondo negro, dibujadas con
 lib/main.dart              # App, orientación vertical y tema oscuro
 lib/game/game_screen.dart  # Pantalla: HUD, área de juego y controles
 lib/game/game_logic.dart   # Constantes ajustables y lógica (sin widgets)
-lib/game/game_painter.dart # CustomPainter (nave, flama, balas y asteroides)
-lib/game/models.dart       # Ship, Bullet y Asteroid
+lib/game/game_painter.dart # CustomPainter (nave, flama, balas, asteroides,
+                           # estallido y powerups)
+lib/game/models.dart       # Ship, Bullet, Asteroid y PowerUp
 lib/game/ship_skin.dart    # Skins de la nave y sus siluetas
 lib/widgets/controls.dart  # Cruz de dirección + botón de disparo
 lib/widgets/skin_picker.dart # Selector de skins con previews

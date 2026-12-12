@@ -9,13 +9,14 @@ import 'ship_skin.dart';
 /// Dibuja los elementos del área de juego con `CustomPainter`.
 ///
 /// La nave existe desde la fase 2, las balas desde la fase 4, los asteroides
-/// desde la fase 5, el estallido desde la fase 6 y las skins con su flama de
-/// aceleración desde la fase 7.
+/// desde la fase 5, el estallido desde la fase 6, las skins con su flama de
+/// aceleración desde la fase 7 y los powerups desde la fase 8.
 class GamePainter extends CustomPainter {
   GamePainter({
     required this.ship,
     required this.bullets,
     required this.asteroids,
+    this.powerUps = const [],
     this.shipSkin = ShipSkin.classic,
     this.showShip = true,
     this.showFlame = false,
@@ -27,6 +28,9 @@ class GamePainter extends CustomPainter {
   final Ship ship;
   final List<Bullet> bullets;
   final List<Asteroid> asteroids;
+
+  /// Powerups flotando en el área; vacío cuando no hay ninguno.
+  final List<PowerUp> powerUps;
 
   /// Forma con la que se dibuja la nave.
   final ShipSkin shipSkin;
@@ -60,6 +64,23 @@ class GamePainter extends CustomPainter {
       canvas.translate(asteroid.position.dx, asteroid.position.dy);
       final path = Path()..addPolygon(asteroid.vertices, true);
       canvas.drawPath(path, asteroidPaint);
+      canvas.restore();
+    }
+
+    // Los powerups flotan detrás de las balas y parpadean al caducar.
+    final powerUpPaint = Paint()
+      ..color = kGameForegroundColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = kPowerUpStrokeWidth
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    for (final powerUp in powerUps) {
+      if (!isPowerUpVisibleDuringBlink(powerUp.remainingSeconds)) continue;
+      canvas.save();
+      canvas.translate(powerUp.position.dx, powerUp.position.dy);
+      canvas.drawCircle(Offset.zero, kPowerUpRadius, powerUpPaint);
+      canvas.drawPath(_powerUpSymbolPath(powerUp.type), powerUpPaint);
       canvas.restore();
     }
 
@@ -158,6 +179,34 @@ class GamePainter extends CustomPainter {
 
     canvas.drawPath(outerFlame, outerPaint);
     canvas.drawPath(innerFlame, innerPaint);
+  }
+
+  /// Símbolo interior de cada poder, centrado dentro del anillo.
+  ///
+  /// Escudo para la inmunidad y cuatro líneas en abanico para el disparo
+  /// (con los mismos ángulos que las balas que otorga).
+  Path _powerUpSymbolPath(PowerUpType type) {
+    switch (type) {
+      case PowerUpType.invulnerability:
+        return Path()
+          ..moveTo(0, -6)
+          ..lineTo(6, -3)
+          ..lineTo(6, 2)
+          ..quadraticBezierTo(6, 7, 0, 9)
+          ..quadraticBezierTo(-6, 7, -6, 2)
+          ..lineTo(-6, -3)
+          ..close();
+      case PowerUpType.fanShot:
+        final path = Path();
+        for (var index = 0; index < kFanShotCount; index++) {
+          final angle = (index - (kFanShotCount - 1) / 2) * kFanShotSpacing;
+          final direction = forwardVector(angle);
+          path
+            ..moveTo(0, 5)
+            ..lineTo(direction.dx * 9, 5 + direction.dy * 9);
+        }
+        return path;
+    }
   }
 
   /// Estallido de líneas radiales que crece y se desvanece.
