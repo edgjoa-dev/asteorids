@@ -10,7 +10,8 @@ import 'ship_skin.dart';
 ///
 /// La nave existe desde la fase 2, las balas desde la fase 4, los asteroides
 /// desde la fase 5, el estallido desde la fase 6, las skins con su flama de
-/// aceleración desde la fase 7 y los powerups desde la fase 8.
+/// aceleración desde la fase 7, los powerups y el escudo de inmunidad desde
+/// la fase 8.
 class GamePainter extends CustomPainter {
   GamePainter({
     required this.ship,
@@ -21,6 +22,8 @@ class GamePainter extends CustomPainter {
     this.showShip = true,
     this.showFlame = false,
     this.flamePhase = 0,
+    this.showShield = false,
+    this.shieldPhase = 0,
     this.explosionPosition,
     this.explosionProgress,
   });
@@ -43,6 +46,12 @@ class GamePainter extends CustomPainter {
 
   /// Fase acumulada del parpadeo de la flama.
   final double flamePhase;
+
+  /// `true` mientras la nave tiene activo el escudo del powerup de inmunidad.
+  final bool showShield;
+
+  /// Fase acumulada del pulso del escudo.
+  final double shieldPhase;
 
   /// Centro del estallido; `null` cuando la nave no está destruida.
   final Offset? explosionPosition;
@@ -107,6 +116,12 @@ class GamePainter extends CustomPainter {
     final progress = explosionProgress;
     if (position != null && progress != null) {
       _paintExplosion(canvas, position, progress);
+    }
+
+    // El escudo va antes del early return: así el anillo permanece visible
+    // aunque el casco parpadee y el jugador siempre note el efecto.
+    if (showShield) {
+      _paintShield(canvas, ship.position, shieldPhase);
     }
 
     if (!showShip) return;
@@ -179,6 +194,19 @@ class GamePainter extends CustomPainter {
 
     canvas.drawPath(outerFlame, outerPaint);
     canvas.drawPath(innerFlame, innerPaint);
+  }
+
+  /// Anillo del escudo de inmunidad, en coordenadas del mundo.
+  ///
+  /// No rota con la nave y su opacidad late con `shieldAlphaAt`; se dibuja
+  /// aunque el casco esté oculto por el parpadeo para que el efecto del
+  /// powerup siempre se note.
+  void _paintShield(Canvas canvas, Offset center, double phase) {
+    final paint = Paint()
+      ..color = kGameForegroundColor.withValues(alpha: shieldAlphaAt(phase))
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = kShieldStrokeWidth;
+    canvas.drawCircle(center, kShieldRadius, paint);
   }
 
   /// Símbolo interior de cada poder, centrado dentro del anillo.

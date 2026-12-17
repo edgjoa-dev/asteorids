@@ -16,7 +16,8 @@ import 'ship_skin.dart';
 ///
 /// Contiene el bucle del juego: un `Ticker` actualiza la nave, las balas y los
 /// asteroides en cada cuadro. Desde la fase 6 también controla vidas, puntaje,
-/// oleadas, destrucción de la nave, invulnerabilidad y Game Over.
+/// oleadas, destrucción de la nave, invulnerabilidad y Game Over, y desde la
+/// fase 9 la pausa manual desde el HUD.
 class GameScreen extends StatefulWidget {
   const GameScreen({super.key});
 
@@ -55,12 +56,21 @@ class _GameScreenState extends State<GameScreen>
   double _flamePhase = 0;
   bool _isChoosingSkin = false;
 
+  // Pausa manual (fase 9): el botón del HUD congela la partida en curso sin
+  // perder el progreso; el botón del overlay la reanuda.
+  bool _isPaused = false;
+
   // Tiempo restante de invulnerabilidad tras reaparecer o por un escudo.
   double _invulnerabilityRemaining = 0;
 
   // Powerups en el área y efectos activos (fase 8).
   final List<PowerUp> _powerUps = [];
   double _fanShotRemaining = 0;
+
+  // Escudo del powerup de inmunidad: solo el poder otorga el anillo visible;
+  // la invulnerabilidad de reaparición (fase 6) mantiene solo el parpadeo.
+  bool _isShieldPowerUpActive = false;
+  double _shieldPhase = 0;
 
   // Tiempo desde el último powerup suelto; arranca en la espera mínima para
   // que el primer asteroide destruido pueda soltar uno.
@@ -83,6 +93,10 @@ class _GameScreenState extends State<GameScreen>
       !_isShipInactive &&
       isShipVisibleDuringInvulnerability(_invulnerabilityRemaining);
 
+  /// Los controles se atenúan e ignoran durante Game Over, la destrucción de
+  /// la nave o la pausa.
+  bool get _areControlsBlocked => _isShipInactive || _isPaused;
+
   @override
   void initState() {
     super.initState();
@@ -101,9 +115,16 @@ class _GameScreenState extends State<GameScreen>
         (elapsed - _lastTick).inMicroseconds / Duration.microsecondsPerSecond;
     _lastTick = elapsed;
 
-    // Sin área conocida no hay nada que actualizar y, con Game Over o el
-    // selector de skins abierto, la partida queda congelada.
-    if (_playAreaSize == Size.zero || _isGameOver || _isChoosingSkin) return;
+    // Sin área conocida no hay nada que actualizar y, con Game Over, el
+    // selector de skins abierto o la pausa activa, la partida queda congelada.
+    // `_lastTick` se actualiza antes de salir, así que al reanudar no hay
+    // salto de tiempo.
+    if (_playAreaSize == Size.zero ||
+        _isGameOver ||
+        _isChoosingSkin ||
+        _isPaused) {
+      return;
+    }
 
     // Si no hay nada que mover ni temporizadores activos, se evita el rebuild.
     if (_heldDirections.isEmpty &&
@@ -135,11 +156,20 @@ class _GameScreenState extends State<GameScreen>
         deltaSeconds: cappedDelta,
         playArea: _playAreaSize,
       );
-      destroyedAsteroids = resolveBulletAsteroidCollisions(
-        bullets: _bullets,
-        asteroids: _asteroids,
-        random: _random,
-      );
+      destroyedAsteroids = [
+        ...resolveBulletAsteroidCollisions(
+          bullets: _bullets,
+          asteroids: _asteroids,
+          random: _random,
+        ),
+        // El escudo del powerup rompe los asteroides que tocan su anillo.
+        if (_isShieldPowerUpActive)
+          ...resolveShieldAsteroidCollisions(
+            ship: _ship,
+            asteroids: _asteroids,
+            random: _random,
+          ),
+      ];
       _score += scoreForAsteroids(destroyedAsteroids);
 
       // Un asteroide destruido puede soltar un powerup (fase 8).
@@ -203,6 +233,7 @@ class _GameScreenState extends State<GameScreen>
   void _applyPowerUp(PowerUpType type) {
     switch (type) {
       case PowerUpType.invulnerability:
+        _isShieldPowerUpActive = true;
         _invulnerabilityRemaining = math.max(
           _invulnerabilityRemaining,
           kPowerUpDurationSeconds,
@@ -225,9 +256,16 @@ class _GameScreenState extends State<GameScreen>
         0.0,
         _invulnerabilityRemaining - deltaSeconds,
       );
+      // Agotada la inmunidad del poder desaparece su escudo visible.
+      if (_invulnerabilityRemaining <= 0) {
+        _isShieldPowerUpActive = false;
+      }
     }
     if (_fanShotRemaining > 0) {
       _fanShotRemaining = math.max(0.0, _fanShotRemaining - deltaSeconds);
+    }
+    if (_isShieldPowerUpActive) {
+      _shieldPhase += deltaSeconds * kShieldPulseRate;
     }
 
     updateShip(
@@ -277,12 +315,14 @@ class _GameScreenState extends State<GameScreen>
       _bullets.clear();
       _powerUps.clear();
       _fanShotRemaining = 0;
+      _isShieldPowerUpActive = false;
       return;
     }
 
     _ship.position = _respawnPosition;
     _ship.angle = 0;
     _invulnerabilityRemaining = kInvulnerabilitySeconds;
+    _isShieldPowerUpActive = false;
   }
 
   /// Genera la siguiente oleada, con un asteroide grande más.
@@ -301,7 +341,7 @@ class _GameScreenState extends State<GameScreen>
   }
 
   void _handleDirectionDown(ControlDirection direction) {
-    if (_isShipInactive) return;
+    if (_areControlsBlocked) return;
     if (!_heldDirections.contains(direction)) {
       _heldDirections.add(direction);
     }
@@ -316,7 +356,7 @@ class _GameScreenState extends State<GameScreen>
   /// Mientras dura el disparo en abanico el tope sube a `kFanShotMaxBullets`
   /// y el disparo se ignora si no caben las cuatro balas del toque (fase 8).
   void _handleFire() {
-    if (_playAreaSize == Size.zero || _isShipInactive) return;
+    if (_playAreaSize == Size.zero || _areControlsBlocked) return;
 
     final List<Bullet> newBullets;
     if (_fanShotRemaining > 0) {
@@ -331,7 +371,7 @@ class _GameScreenState extends State<GameScreen>
 
   /// Abre el selector de skins y pausa la partida mientras está visible.
   Future<void> _openSkinPicker() async {
-    if (_isChoosingSkin) return;
+    if (_isChoosingSkin || _isPaused) return;
     _heldDirections.clear();
     setState(() => _isChoosingSkin = true);
 
@@ -349,6 +389,23 @@ class _GameScreenState extends State<GameScreen>
     });
   }
 
+  /// Pausa o reanuda la partida en curso.
+  ///
+  /// Al pausar se limpian las direcciones pulsadas para evitar un movimiento
+  /// atascado al reanudar. El `Ticker` sigue corriendo y actualiza
+  /// `_lastTick`, por lo que la partida no avanza durante la pausa ni salta
+  /// al continuar.
+  void _togglePause() {
+    if (_isGameOver || _isChoosingSkin) return;
+    HapticFeedback.lightImpact();
+    setState(() {
+      _isPaused = !_isPaused;
+      if (_isPaused) {
+        _heldDirections.clear();
+      }
+    });
+  }
+
   /// Reinicia la partida completa manteniendo el tamaño del área de juego.
   void _restartGame() {
     if (_playAreaSize == Size.zero) return;
@@ -358,7 +415,10 @@ class _GameScreenState extends State<GameScreen>
       _lives = kStartingLives;
       _wave = 1;
       _isGameOver = false;
+      _isPaused = false;
       _invulnerabilityRemaining = 0;
+      _isShieldPowerUpActive = false;
+      _shieldPhase = 0;
       _destructionRemaining = 0;
       _explosionPosition = Offset.zero;
       _powerUps.clear();
@@ -429,6 +489,9 @@ class _GameScreenState extends State<GameScreen>
                                     movementVector(_heldDirections) !=
                                         Offset.zero,
                                 flamePhase: _flamePhase,
+                                showShield:
+                                    _isShieldPowerUpActive && !_isShipInactive,
+                                shieldPhase: _shieldPhase,
                                 explosionPosition: _destructionRemaining > 0
                                     ? _explosionPosition
                                     : null,
@@ -442,8 +505,7 @@ class _GameScreenState extends State<GameScreen>
                             ),
                           ),
                         ),
-                        if (_fanShotRemaining > 0 ||
-                            _invulnerabilityRemaining > 0)
+                        if (_fanShotRemaining > 0 || _isShieldPowerUpActive)
                           Positioned(
                             top: 8,
                             left: 12,
@@ -451,6 +513,8 @@ class _GameScreenState extends State<GameScreen>
                           ),
                         if (_isGameOver)
                           Positioned.fill(child: _buildGameOverOverlay()),
+                        if (_isPaused)
+                          Positioned.fill(child: _buildPauseOverlay()),
                       ],
                     ),
                   );
@@ -458,9 +522,9 @@ class _GameScreenState extends State<GameScreen>
               ),
             ),
             IgnorePointer(
-              ignoring: _isShipInactive,
+              ignoring: _areControlsBlocked,
               child: AnimatedOpacity(
-                opacity: _isShipInactive ? 0.35 : 1,
+                opacity: _areControlsBlocked ? 0.35 : 1,
                 duration: const Duration(milliseconds: 150),
                 child: Controls(
                   onDirectionDown: _handleDirectionDown,
@@ -487,13 +551,29 @@ class _GameScreenState extends State<GameScreen>
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text('Puntaje: $_score', style: style),
-          IconButton(
-            onPressed: _openSkinPicker,
-            tooltip: 'Elegir nave',
-            icon: const Icon(Icons.palette_outlined),
-            color: kGameForegroundColor,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                onPressed: _isGameOver || _isChoosingSkin ? null : _togglePause,
+                tooltip: _isPaused ? 'Reanudar' : 'Pausar',
+                icon: Icon(
+                  _isPaused ? Icons.play_arrow_outlined : Icons.pause_outlined,
+                ),
+                color: kGameForegroundColor,
+                disabledColor: kGameForegroundColor.withValues(alpha: 0.35),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+              ),
+              IconButton(
+                onPressed: _openSkinPicker,
+                tooltip: 'Elegir nave',
+                icon: const Icon(Icons.palette_outlined),
+                color: kGameForegroundColor,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+              ),
+            ],
           ),
           Text('Vidas: $_lives', style: style),
         ],
@@ -503,33 +583,134 @@ class _GameScreenState extends State<GameScreen>
 
   /// Indicador de los poderes activos, fijo en la esquina del área de juego.
   ///
-  /// Muestra el icono y los segundos restantes (redondeados hacia arriba) de
-  /// cada efecto; se dibuja sobre el painter sin alterar el layout.
+  /// Cada efecto muestra su icono, su barra de tiempo restante y los segundos
+  /// que quedan (redondeados hacia arriba). El abanico usa barra azul y el
+  /// escudo barra roja (fase 10). Se dibuja sobre el painter sin alterar el
+  /// layout.
   Widget _buildActivePowerUps() {
     const style = TextStyle(
       color: kGameForegroundColor,
       fontSize: 16,
       fontWeight: FontWeight.w600,
     );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (_fanShotRemaining > 0)
+          _buildPowerUpRow(
+            icon: Icons.call_split,
+            barColor: kFanShotBarColor,
+            fraction: remainingTimeFraction(
+              remaining: _fanShotRemaining,
+              total: kPowerUpDurationSeconds,
+            ),
+            secondsRemaining: _fanShotRemaining.ceil(),
+            style: style,
+          ),
+        if (_isShieldPowerUpActive) ...[
+          const SizedBox(height: 8),
+          _buildPowerUpRow(
+            icon: Icons.shield_outlined,
+            barColor: kShieldBarColor,
+            fraction: remainingTimeFraction(
+              remaining: _invulnerabilityRemaining,
+              total: kPowerUpDurationSeconds,
+            ),
+            secondsRemaining: _invulnerabilityRemaining.ceil(),
+            style: style,
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// Fila de un poder activo: icono, barra de tiempo y segundos restantes.
+  Widget _buildPowerUpRow({
+    required IconData icon,
+    required Color barColor,
+    required double fraction,
+    required int secondsRemaining,
+    required TextStyle style,
+  }) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (_fanShotRemaining > 0) ...[
-          const Icon(Icons.call_split, color: kGameForegroundColor, size: 20),
-          const SizedBox(width: 4),
-          Text('${_fanShotRemaining.ceil()} s', style: style),
-          const SizedBox(width: 12),
-        ],
-        if (_invulnerabilityRemaining > 0) ...[
-          const Icon(
-            Icons.shield_outlined,
-            color: kGameForegroundColor,
-            size: 20,
+        Icon(icon, color: kGameForegroundColor, size: 20),
+        const SizedBox(width: 6),
+        _buildTimeBar(color: barColor, fraction: fraction),
+        SizedBox(
+          width: kPowerUpSecondsLabelWidth,
+          child: Text(
+            '$secondsRemaining s',
+            style: style,
+            textAlign: TextAlign.right,
           ),
-          const SizedBox(width: 4),
-          Text('${_invulnerabilityRemaining.ceil()} s', style: style),
-        ],
+        ),
       ],
+    );
+  }
+
+  /// Barra de tiempo restante: pista tenue con el relleno de color encima.
+  ///
+  /// El relleno mide `ancho * fracción`, así la barra se vacía de derecha a
+  /// izquierda y no depende de widgets del tema.
+  Widget _buildTimeBar({required Color color, required double fraction}) {
+    final radius = BorderRadius.circular(kPowerUpBarHeight / 2);
+    return Stack(
+      children: [
+        Container(
+          width: kPowerUpBarWidth,
+          height: kPowerUpBarHeight,
+          decoration: BoxDecoration(
+            color: kPowerUpBarTrackColor,
+            borderRadius: radius,
+          ),
+        ),
+        Container(
+          width: kPowerUpBarWidth * fraction,
+          height: kPowerUpBarHeight,
+          decoration: BoxDecoration(color: color, borderRadius: radius),
+        ),
+      ],
+    );
+  }
+
+  /// Estilo de los botones de acción de los overlays (Game Over y Pausa).
+  static final ButtonStyle _overlayButtonStyle = OutlinedButton.styleFrom(
+    foregroundColor: kGameForegroundColor,
+    side: const BorderSide(color: kGameForegroundColor, width: 2),
+    padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
+    textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+  );
+
+  /// Overlay de pausa dentro del área de juego: ofrece reanudar la partida
+  /// en curso sin perder el progreso.
+  Widget _buildPauseOverlay() {
+    return ColoredBox(
+      color: const Color(0xCC000000),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Pausa',
+              style: TextStyle(
+                color: kGameForegroundColor,
+                fontSize: 36,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 2,
+              ),
+            ),
+            const SizedBox(height: 20),
+            OutlinedButton(
+              onPressed: _togglePause,
+              style: _overlayButtonStyle,
+              child: const Text('Reanudar'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -561,18 +742,7 @@ class _GameScreenState extends State<GameScreen>
             const SizedBox(height: 28),
             OutlinedButton(
               onPressed: _restartGame,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: kGameForegroundColor,
-                side: const BorderSide(color: kGameForegroundColor, width: 2),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 32,
-                  vertical: 14,
-                ),
-                textStyle: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              style: _overlayButtonStyle,
               child: const Text('Reiniciar'),
             ),
           ],

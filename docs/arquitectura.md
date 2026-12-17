@@ -157,7 +157,9 @@ main.dart
      activa `_isGameOver` y la partida se congela.
 - **Invulnerabilidad:** `isShipVisibleDuringInvulnerability` alterna la
   visibilidad de la nave diez veces por segundo para comunicar el estado; el
-  temporizador solo avanza mientras la nave está activa.
+  temporizador solo avanza mientras la nave está activa. Este parpadeo es el
+  único indicador de la invulnerabilidad de reaparición: el escudo visible es
+  exclusivo del powerup de la fase 8.
 - **Game Over:** overlay dentro del área de juego con “Game Over”, el puntaje y
   el botón “Reiniciar”. Los controles se atenúan y se ignoran. `_restartGame`
   reinicia vidas, puntaje, oleada, nave, balas, asteroides y temporizadores.
@@ -223,8 +225,29 @@ main.dart
 - **Efectos (`_applyPowerUp`):** cada poder renueva su temporizador a
   `kPowerUpDurationSeconds` (5 s) con `math.max`, así recogerlo de nuevo lo
   renueva y nunca se acumula. La inmunidad reutiliza `_invulnerabilityRemaining`
-  (con su parpadeo); el abanico usa `_fanShotRemaining`, que solo descuenta
-  mientras la nave está viva.
+  (con su parpadeo) y enciende `_isShieldPowerUpActive` para el escudo
+  visible; el abanico usa `_fanShotRemaining`, que solo descuenta mientras la
+  nave está viva.
+- **Escudo visible:** `_isShieldPowerUpActive` solo lo activa el powerup de
+  inmunidad y se apaga al agotarse `_invulnerabilityRemaining`, en Game Over y
+  al reiniciar. `_shieldPhase` avanza con `deltaSeconds * kShieldPulseRate`
+  mientras está activo y `GamePainter` dibuja el anillo con
+  `shieldAlphaAt(phase)` (opacidad `kShieldBaseAlpha ± kShieldPulseAmplitude`,
+  radio `kShieldRadius`) en coordenadas del mundo, así no rota con la nave. El
+  anillo se dibuja antes del corte de `showShip`, de modo que permanece
+  visible aunque el casco parpadee.
+- **Escudo y asteroides:** mientras `_isShieldPowerUpActive`, `_onTick` suma a
+  los impactos de bala los que devuelve `resolveShieldAsteroidCollisions`, que
+  destruye todo asteroide cuya distancia a la nave sea
+  `kShieldRadius + asteroid.size.radius` y lo divide con `splitAsteroid`. Los
+  destruidos entran en la misma lista que ya usan el puntaje, el sorteo de
+  suelte y el haptic `mediumImpact`, así que no hay reglas duplicadas. Los
+  hijos se agregan al terminar de recorrer la lista: solo se divide un nivel
+  por tick y la cascada continúa en los siguientes. La invulnerabilidad de
+  reaparición no rompe nada y la nave no pierde vida, porque la colisión con
+  asteroides sigue desactivada mientras hay inmunidad. El escudo evalúa la
+  posición de la nave al inicio del tick, por lo que un poder recién tomado
+  empieza a romper en el cuadro siguiente.
 - **Disparo en abanico:** mientras `_fanShotRemaining > 0`, `_handleFire`
   llama a `buildFanBullets`, que devuelve 4 balas desde la punta con ángulos
   `nave ± 22.5°` y `nave ± 7.5°` (`kFanShotSpacing` = 15°). El tope sube de
@@ -236,16 +259,72 @@ main.dart
   balas, y lo parpadea en los últimos `kPowerUpBlinkThresholdSeconds` (2 s)
   con `isPowerUpVisibleDuringBlink`.
 - **Indicadores:** `_buildActivePowerUps` muestra en la esquina superior del
-  área de juego el icono y los segundos restantes (redondeados hacia arriba)
-  de cada efecto activo. Va en el `Stack` sobre el `CustomPaint`, así no
-  altera el layout ni el tamaño del área de juego.
-- **Ciclo de partida:** Game Over limpia `_powerUps` y `_fanShotRemaining`;
-  `_restartGame` hace lo mismo y reinicia el contador de suelte. Los powerups
-  sobreviven al cambio de oleada y se congelan con la pausa del selector de
-  skins como todo lo demás.
+  área de juego el icono, los segundos restantes (redondeados hacia arriba) y
+  la barra de tiempo de cada efecto activo. El icono de escudo solo aparece con
+  el powerup (`_isShieldPowerUpActive`), así la invulnerabilidad de reaparición
+  se comunica únicamente con el parpadeo. Va en el `Stack` sobre el
+  `CustomPaint`, así no altera el layout ni el tamaño del área de juego.
+- **Ciclo de partida:** Game Over limpia `_powerUps`, `_fanShotRemaining` y
+  `_isShieldPowerUpActive`; `_restartGame` hace lo mismo (y reinicia
+  `_shieldPhase`) además del contador de suelte. Los powerups sobreviven al
+  cambio de oleada y se congelan con la pausa del selector de skins como todo
+  lo demás.
 - **Pruebas:** sorteos (probabilidad, espera, cupo y tipo), creación, deriva
-  con envoltura, caducidad, recogida por distancia, parpadeo y la geometría y
-  el cupo del abanico.
+  con envoltura, caducidad, recogida por distancia, parpadeo, la geometría y
+  el cupo del abanico, el pulso del escudo (`shieldAlphaAt` se mantiene
+  dentro de `base ± amplitud`) y la colisión del escudo (anillo contra casco,
+  división de los destruidos y varios asteroides a la vez).
+
+## Pausa (fase 9)
+
+- **Estado:** `_isPaused` en `game_screen.dart`. Mientras es `true`, `_onTick`
+  actualiza `_lastTick` y sale antes de avanzar la partida (igual que con el
+  selector de skins), así no hay salto de tiempo al reanudar.
+- **Botón:** el HUD tiene un `IconButton` junto al de paleta que alterna entre
+  `Icons.pause_outlined` y `Icons.play_arrow_outlined`, con tooltip “Pausar” /
+  “Reanudar” y vibración `lightImpact`. Se deshabilita (icono atenuado con
+  `disabledColor`) durante Game Over y mientras el selector de skins está
+  abierto.
+- **Overlay:** al pausar se dibuja un overlay dentro del área de juego con el
+  texto “Pausa” y el botón “Reanudar”, que comparte `_overlayButtonStyle` con
+  el botón “Reiniciar” de Game Over.
+- **Controles:** `_areControlsBlocked` combina Game Over, destrucción de la
+  nave y pausa; mientras sea `true` los controles se atenúan (opacidad 0.35),
+  se ignoran los toques (`IgnorePointer`) y `_handleDirectionDown` /
+  `_handleFire` no hacen nada. Al pausar se limpian las direcciones pulsadas
+  para evitar un movimiento atascado al reanudar.
+- **Interacciones:** `_togglePause` se ignora en Game Over o con el selector de
+  skins abierto; `_openSkinPicker` no se abre con la pausa activa (un solo
+  estado de pausa a la vez) y `_restartGame` limpia `_isPaused`, así el
+  reinicio siempre arranca en marcha. El puntaje, las vidas, los asteroides,
+  los powerups y los temporizadores se conservan tal cual.
+- **Pruebas:** `test/pause_test.dart` verifica que el overlay aparece al
+  pausar y desaparece al reanudar, que los controles quedan atenuados y que el
+  puntaje y las vidas se conservan.
+
+## Barras de tiempo (fase 10)
+
+- **Constantes:** en `game_logic.dart` viven los colores de las barras
+  (`kFanShotBarColor` azul para el abanico, `kShieldBarColor` rojo para el
+  escudo), la pista (`kPowerUpBarTrackColor`), las medidas (`kPowerUpBarWidth`,
+  `kPowerUpBarHeight`) y el ancho fijo del texto de segundos
+  (`kPowerUpSecondsLabelWidth`).
+- **Fracción de tiempo:** `remainingTimeFraction(remaining, total)` es la
+  única fuente del relleno de la barra; limita el resultado a `[0, 1]` y
+  devuelve `0` si `total <= 0`, así la barra nunca se dibuja fuera de sus
+  límites y se puede probar sin widgets.
+- **Alcance del escudo:** `GameScreen._isShieldPowerUpActive` distingue el escudo
+  de un powerup de la invulnerabilidad de 2 s que da la reaparición tras
+  perder una vida. Se enciende al recoger el poder, se apaga al agotarse el
+  tiempo, al reaparecer, en Game Over y al reiniciar. Por eso la barra roja
+  solo aparece con el powerup, como se pidió.
+- **Dibujo:** `_buildTimeBar` pinta una pista tenue y, encima, un relleno de
+  color cuyo ancho es `kPowerUpBarWidth * fracción`. Es un `Stack` de
+  `Container` sin depender de los widgets del tema de Material. Cada efecto
+  usa una fila `_buildPowerUpRow` (icono, barra y segundos con ancho fijo) y
+  las filas se apilan en un `Column` cuando están activas a la vez.
+- **Pruebas:** `remainingTimeFraction` cubre barra llena, vacía, lineal,
+  valores fuera de rango y duración total inválida.
 
 ## Convención de fases
 

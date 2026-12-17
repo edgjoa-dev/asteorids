@@ -46,6 +46,7 @@ Un juego tipo Asteroids, lo más simple posible: una nave, asteroides y disparos
 - **Vidas:** 3. Al chocar se pierde una, la nave vuelve al centro y es invulnerable 2 segundos.
 - **Oleadas:** al destruir todos los asteroides, aparece una nueva oleada con uno más.
 - **Fin:** sin vidas se muestra "Game Over", el puntaje y un botón "Reiniciar".
+- **Pausa:** un botón en el HUD congela la partida en curso; un overlay con "Pausa" y un botón "Reanudar" la continúa sin perder el progreso.
 
 ## Estructura
 ```
@@ -78,7 +79,9 @@ test/
 - [x] **5. Asteroides:** aparición, movimiento, colisiones con balas y división.
 - [x] **6. Partida:** vidas, puntaje, oleadas, Game Over y reinicio.
 - [x] **7. Skins:** 5 skins/formas elegibles desde el HUD y flama de aceleración detrás de la nave al moverse.
-- [x] **8. Powerups:** Cada cierto tiempo aleatoriamente al dispararle a un asteroide este dará 5 segundos inmunidad y otro powerup es que al reventar un asteroide saldará otro poder el cual consiste en dar disparo en abanico de 4 balas durante 5s.
+- [x] **8. Powerups:** Cada cierto tiempo aleatoriamente al dispararle a un asteroide este dará 5 segundos inmunidad (con un escudo visible alrededor de la nave que rompe los asteroides que toca) y otro powerup es que al reventar un asteroide saldará otro poder el cual consiste en dar disparo en abanico de 4 balas durante 5s.
+- [x] **9. Pausa:** botón en el HUD para pausar la partida en curso y overlay con "Pausa" y "Reanudar" que la continúa conservando el progreso.
+- [x] **10. Barras de tiempo:** mientras la nave tenga activo un powerup se muestra en la esquina del área de juego su icono, los segundos restantes y una barra de tiempo que se vacía con el efecto: azul para el disparo en abanico y roja para el escudo de inmunidad. La barra roja solo aparece por el powerup, no durante la invulnerabilidad de reaparición.
 
 ## Comandos
 ```
