@@ -87,10 +87,25 @@ const double kPowerUpStrokeWidth = 2.5;
 const double kPowerUpBlinkThresholdSeconds = 2;
 const double kPowerUpBlinkRate = 6; // alternancias por segundo
 
+// Escudo visible del powerup de inmunidad (fase 8).
+const double kShieldRadius = kShipSize * 1.3; // rodea el casco
+const double kShieldStrokeWidth = 2;
+const double kShieldBaseAlpha = 0.35;
+const double kShieldPulseAmplitude = 0.15;
+const double kShieldPulseRate = 4; // radianes por segundo
+
 // Disparo en abanico (fase 8).
 const int kFanShotCount = 4;
 const double kFanShotSpacing = math.pi / 12; // 15° entre balas del abanico
 const int kFanShotMaxBullets = 16; // tope mientras dura el abanico
+
+// Barras de tiempo de los poderes activos (fase 10).
+const Color kFanShotBarColor = Color(0xFF42A5F5); // azul
+const Color kShieldBarColor = Color(0xFFE53935); // rojo
+const Color kPowerUpBarTrackColor = Color(0x33FFFFFF); // 20% blanco
+const double kPowerUpBarWidth = 96; // píxeles
+const double kPowerUpBarHeight = 6; // píxeles
+const double kPowerUpSecondsLabelWidth = 36; // ancho fijo del "N s"
 
 /// Direcciones de la cruz de control.
 ///
@@ -343,6 +358,26 @@ bool isPowerUpVisibleDuringBlink(double remainingSeconds) {
   return (remainingSeconds * kPowerUpBlinkRate).floor().isEven;
 }
 
+/// Opacidad del escudo para una fase de pulso.
+///
+/// Oscila `kShieldBaseAlpha ± kShieldPulseAmplitude` con un seno, así el
+/// anillo late sin desaparecer ni competir visualmente con la nave.
+double shieldAlphaAt(double phase) {
+  return kShieldBaseAlpha + kShieldPulseAmplitude * math.sin(phase);
+}
+
+/// Fracción de tiempo restante para la barra de un poder activo (0 a 1).
+///
+/// Devuelve [0, 1] aunque `total` sea cero o el valor ya esté agotado, así la
+/// barra nunca se dibuja fuera de sus límites (fase 10).
+double remainingTimeFraction({
+  required double remaining,
+  required double total,
+}) {
+  if (total <= 0) return 0;
+  return (remaining / total).clamp(0.0, 1.0);
+}
+
 /// Radio, velocidad y siguiente tamaño de cada tipo de asteroide.
 extension AsteroidSizeMetrics on AsteroidSize {
   double get radius {
@@ -566,6 +601,33 @@ List<Asteroid> resolveBulletAsteroidCollisions({
   }
 
   bullets.removeWhere(consumedBullets.contains);
+  asteroids.removeWhere(destroyed.contains);
+  for (final asteroid in destroyed) {
+    asteroids.addAll(splitAsteroid(asteroid: asteroid, random: random));
+  }
+  return destroyed;
+}
+
+/// Destruye los asteroides que tocan el anillo del escudo y los divide.
+///
+/// Mismo tratamiento que un impacto de bala, pero usando [kShieldRadius] como
+/// círculo de impacto: así el escudo rompe el asteroide al tocar el anillo
+/// visible. Los hijos se agregan al terminar de recorrer la lista, de modo
+/// que solo se divide un nivel por tick y la cascada continúa en los
+/// siguientes (fase 8).
+List<Asteroid> resolveShieldAsteroidCollisions({
+  required Ship ship,
+  required List<Asteroid> asteroids,
+  required math.Random random,
+}) {
+  final destroyed = <Asteroid>[];
+  for (final asteroid in asteroids) {
+    final hitDistance = kShieldRadius + asteroid.size.radius;
+    if ((ship.position - asteroid.position).distance <= hitDistance) {
+      destroyed.add(asteroid);
+    }
+  }
+  if (destroyed.isEmpty) return const [];
   asteroids.removeWhere(destroyed.contains);
   for (final asteroid in destroyed) {
     asteroids.addAll(splitAsteroid(asteroid: asteroid, random: random));

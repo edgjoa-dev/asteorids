@@ -12,8 +12,13 @@ Sin imágenes ni sonidos: solo líneas blancas sobre fondo negro, dibujadas con
   de la nave con reaparición invulnerable, Game Over y reinicio.
 - 5 skins de nave elegibles desde el HUD, con flama de aceleración al moverse
   (solo visual; no cambia las colisiones).
-- Powerups que sueltan los asteroides: inmunidad de 5 s y disparo en abanico de
-  4 balas durante 5 s. Flotan con inercia y hay que recogerlos.
+- Powerups que sueltan los asteroides: inmunidad de 5 s (con un escudo
+  pulsante alrededor de la nave que rompe los asteroides que toca) y disparo
+  en abanico de 4 balas durante 5 s. Flotan con inercia y hay que recogerlos.
+- Pausa desde el HUD para congelar la partida en curso; un overlay con
+  "Reanudar" la continúa sin perder el progreso.
+- Barra de tiempo de cada poder activo en la esquina del área de juego: azul
+  para el abanico y roja para el escudo, junto con los segundos restantes.
 
 ## Estado de fases
 
@@ -24,7 +29,9 @@ Sin imágenes ni sonidos: solo líneas blancas sobre fondo negro, dibujadas con
 - [x] 5. Asteroides
 - [x] 6. Partida (vidas, puntaje, oleadas, Game Over, reinicio)
 - [x] 7. Skins (5 formas elegibles) y flama de aceleración
-- [x] 8. Powerups (inmunidad y disparo en abanico, 5 s cada uno)
+- [x] 8. Powerups (inmunidad con escudo y disparo en abanico, 5 s cada uno)
+- [x] 9. Pausa (botón en el HUD y overlay "Reanudar")
+- [x] 10. Barras de tiempo de los poderes activos (abanico en azul, escudo en rojo)
 
 ## Estructura
 

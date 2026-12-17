@@ -693,6 +693,103 @@ void main() {
     });
   });
 
+  group('resolveShieldAsteroidCollisions', () {
+    Ship shipAt(Offset position) => Ship()..position = position;
+
+    Asteroid asteroidAt(Offset position, AsteroidSize size) =>
+        Asteroid(position: position, angle: 0, size: size, vertices: const []);
+
+    test('destruye un asteroide que toca el anillo y lo divide', () {
+      final ship = shipAt(const Offset(100, 100));
+      final large = asteroidAt(
+        Offset(100 + kShieldRadius + kAsteroidLargeRadius - 1, 100),
+        AsteroidSize.large,
+      );
+      final asteroids = [large];
+
+      final destroyed = resolveShieldAsteroidCollisions(
+        ship: ship,
+        asteroids: asteroids,
+        random: math.Random(1),
+      );
+
+      expect(destroyed, [large]);
+      expect(asteroids, hasLength(2));
+      expect(
+        asteroids.every((asteroid) => asteroid.size == AsteroidSize.medium),
+        isTrue,
+      );
+    });
+
+    test('rompe en el anillo aunque el asteroide esté fuera del casco', () {
+      final ship = shipAt(const Offset(100, 100));
+      // 38 px: fuera del radio de la nave (14) pero dentro del anillo.
+      final asteroid = asteroidAt(const Offset(138, 100), AsteroidSize.small);
+      final asteroids = [asteroid];
+
+      final destroyed = resolveShieldAsteroidCollisions(
+        ship: ship,
+        asteroids: asteroids,
+        random: math.Random(1),
+      );
+
+      expect(destroyed, [asteroid]);
+      expect(asteroids, isEmpty);
+    });
+
+    test('no toca asteroides fuera del anillo', () {
+      final ship = shipAt(const Offset(100, 100));
+      final large = asteroidAt(
+        Offset(100 + kShieldRadius + kAsteroidLargeRadius + 10, 100),
+        AsteroidSize.large,
+      );
+      final asteroids = [large];
+
+      final destroyed = resolveShieldAsteroidCollisions(
+        ship: ship,
+        asteroids: asteroids,
+        random: math.Random(1),
+      );
+
+      expect(destroyed, isEmpty);
+      expect(asteroids, [large]);
+    });
+
+    test('un asteroide pequeño desaparece sin dejar hijos', () {
+      final ship = shipAt(const Offset(100, 100));
+      final small = asteroidAt(const Offset(105, 100), AsteroidSize.small);
+      final asteroids = [small];
+
+      final destroyed = resolveShieldAsteroidCollisions(
+        ship: ship,
+        asteroids: asteroids,
+        random: math.Random(1),
+      );
+
+      expect(destroyed, [small]);
+      expect(asteroids, isEmpty);
+    });
+
+    test('destruye todos los asteroides que tocan el anillo', () {
+      final ship = shipAt(const Offset(100, 100));
+      final asteroids = [
+        asteroidAt(const Offset(105, 100), AsteroidSize.small),
+        asteroidAt(const Offset(100, 108), AsteroidSize.small),
+        asteroidAt(const Offset(300, 300), AsteroidSize.small),
+      ];
+
+      final destroyed = resolveShieldAsteroidCollisions(
+        ship: ship,
+        asteroids: asteroids,
+        random: math.Random(1),
+      );
+
+      expect(destroyed, hasLength(2));
+      expect(asteroids, hasLength(1));
+      expect(asteroids.single.position, const Offset(300, 300));
+    });
+  });
+
   group('findShipAsteroidCollision', () {
     Ship shipAt(Offset position) => Ship()..position = position;
 
@@ -759,6 +856,34 @@ void main() {
       );
       expect(isShipVisibleDuringInvulnerability(1.95), isFalse);
       expect(isShipVisibleDuringInvulnerability(1.85), isTrue);
+    });
+  });
+
+  group('shieldAlphaAt', () {
+    test('se mantiene dentro de base ± amplitud', () {
+      const minAlpha = kShieldBaseAlpha - kShieldPulseAmplitude;
+      const maxAlpha = kShieldBaseAlpha + kShieldPulseAmplitude;
+      for (final phase in const [0.0, 1.0, 2.5, 4.0, 7.5, -3.0]) {
+        final alpha = shieldAlphaAt(phase);
+        expect(alpha, greaterThanOrEqualTo(minAlpha));
+        expect(alpha, lessThanOrEqualTo(maxAlpha));
+      }
+    });
+
+    test('late con la fase del pulso', () {
+      expect(shieldAlphaAt(0), closeTo(kShieldBaseAlpha, 1e-9));
+      expect(
+        shieldAlphaAt(math.pi / 2),
+        closeTo(kShieldBaseAlpha + kShieldPulseAmplitude, 1e-9),
+      );
+      expect(
+        shieldAlphaAt(3 * math.pi / 2),
+        closeTo(kShieldBaseAlpha - kShieldPulseAmplitude, 1e-9),
+      );
+    });
+
+    test('el radio rodea la nave sin taparla', () {
+      expect(kShieldRadius, greaterThan(kShipSize));
     });
   });
 
@@ -1014,6 +1139,34 @@ void main() {
       // floor(1.83 * 6) = 10 (par) y floor(1.95 * 6) = 11 (impar).
       expect(isPowerUpVisibleDuringBlink(1.83), isTrue);
       expect(isPowerUpVisibleDuringBlink(1.95), isFalse);
+    });
+  });
+
+  group('remainingTimeFraction', () {
+    test('barra llena al iniciar y vacía al agotar', () {
+      expect(
+        remainingTimeFraction(remaining: kPowerUpDurationSeconds, total: 5),
+        1,
+      );
+      expect(remainingTimeFraction(remaining: 0, total: 5), 0);
+    });
+
+    test('crece en forma lineal con el tiempo restante', () {
+      expect(
+        remainingTimeFraction(remaining: 2.5, total: 5),
+        closeTo(0.5, 1e-9),
+      );
+      expect(remainingTimeFraction(remaining: 1, total: 5), closeTo(0.2, 1e-9));
+    });
+
+    test('nunca se sale de 0 ni de 1', () {
+      expect(remainingTimeFraction(remaining: -1, total: 5), 0);
+      expect(remainingTimeFraction(remaining: 9, total: 5), 1);
+    });
+
+    test('devuelve 0 con una duración total inválida', () {
+      expect(remainingTimeFraction(remaining: 5, total: 0), 0);
+      expect(remainingTimeFraction(remaining: 5, total: -2), 0);
     });
   });
 }
