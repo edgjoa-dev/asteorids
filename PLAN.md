@@ -5,6 +5,7 @@
 2. Crea `AGENTS.md` (en plural) en la raíz del proyecto con: resumen del juego, stack, estructura, comandos, reglas de trabajo y estado de las fases. Debe ser breve y directo.
 3. No escribas código del juego hasta que yo apruebe el `AGENTS.md`.
 4. Después, implementa **una fase a la vez** y detente para que yo la pruebe.
+5. Después de crear una nuevo funcionalidad se requiere que se cree la documentación necesaria para efectos de mantenibilidad y escalabilidad.
 
 ## Objetivo
 Un juego tipo Asteroids, lo más simple posible: una nave, asteroides y disparos.
@@ -19,6 +20,12 @@ Un juego tipo Asteroids, lo más simple posible: una nave, asteroides y disparos
 - Optimizado para ios si se juega en dispositivos apple y optimizado para android si se juega en android.
 - Agrega haptics_feedback para retoalimentar al usuario
 - Optimizar para una buena UX/UI agradable para el usuario.
+
+## CI - Github actions
+- rama de integración: develop
+- rama de producción: main
+- flujo: cada funcionalidad se creara su propia rama con el formato "future/NombreFuncionalidaNueva" y se requiere hacer pull request para integrarla a la rama "develop". Si todo es correcto la rama se integra y se borrará automaticamente para mantener limpio el repo de github. Cabe señalar que el repo ya está configurado para no hacer merge directo a main, por lo que se requiere un pullrequest forsozo.
+-
 
 ## Pantalla
 - Arriba: puntaje y vidas.
@@ -39,6 +46,7 @@ Un juego tipo Asteroids, lo más simple posible: una nave, asteroides y disparos
 - **Vidas:** 3. Al chocar se pierde una, la nave vuelve al centro y es invulnerable 2 segundos.
 - **Oleadas:** al destruir todos los asteroides, aparece una nueva oleada con uno más.
 - **Fin:** sin vidas se muestra "Game Over", el puntaje y un botón "Reiniciar".
+- **Pausa:** un botón en el HUD congela la partida en curso; un overlay con "Pausa" y un botón "Reanudar" la continúa sin perder el progreso.
 
 ## Estructura
 ```
@@ -52,7 +60,7 @@ lib/
   widgets/
     controls.dart        # Botones de dirección y disparo
 test/
-  game_logic_test.dart
+  game_logic_test.dart  
 ```
 
 ## Reglas de código
@@ -64,11 +72,16 @@ test/
 - Liberar el `Ticker` en `dispose()`.
 
 ## Fases
-- [ ] **1. Base:** proyecto, estructura, pantalla negra, nave dibujada y controles visibles.
-- [ ] **2. Movimiento:** bucle del juego, mover y girar la nave, bordes.
-- [ ] **3. Disparo:** balas y multitáctil.
-- [ ] **4. Asteroides:** aparición, movimiento, colisiones con balas y división.
-- [ ] **5. Partida:** vidas, puntaje, oleadas, Game Over y reinicio.
+- [x] **1. CI:** Crear el workflow para implementar CI en repo de github con github actions.
+- [x] **2. Base:** proyecto, estructura, pantalla negra, nave dibujada y controles visibles.
+- [x] **3. Movimiento:** bucle del juego, mover y girar la nave, bordes y retro alimenación al usuario con haptics.
+- [x] **4. Disparo:** balas y multitáctil.
+- [x] **5. Asteroides:** aparición, movimiento, colisiones con balas y división.
+- [x] **6. Partida:** vidas, puntaje, oleadas, Game Over y reinicio.
+- [x] **7. Skins:** 5 skins/formas elegibles desde el HUD y flama de aceleración detrás de la nave al moverse.
+- [x] **8. Powerups:** Cada cierto tiempo aleatoriamente al dispararle a un asteroide este dará 5 segundos inmunidad (con un escudo visible alrededor de la nave que rompe los asteroides que toca) y otro powerup es que al reventar un asteroide saldará otro poder el cual consiste en dar disparo en abanico de 4 balas durante 5s.
+- [x] **9. Pausa:** botón en el HUD para pausar la partida en curso y overlay con "Pausa" y "Reanudar" que la continúa conservando el progreso.
+- [x] **10. Barras de tiempo:** mientras la nave tenga activo un powerup se muestra en la esquina del área de juego su icono, los segundos restantes y una barra de tiempo que se vacía con el efecto: azul para el disparo en abanico y roja para el escudo de inmunidad. La barra roja solo aparece por el powerup, no durante la invulnerabilidad de reaparición.
 
 ## Comandos
 ```
